@@ -33,7 +33,7 @@ textarea{min-height:190px;font-family:monospace;font-size:14px}.grid{display:gri
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <link rel="preconnect" href="https://challenges.cloudflare.com">
-<script data-chelenqo-turnstile="1" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+<!-- Cloudflare Turnstile is loaded by the page script below so initialization is controlled. -->
 </head>
 <body>
 <script>
@@ -362,19 +362,16 @@ function loadTurnstileScript(){
     setTimeout(initTurnstile,0);
     return;
   }
+
+  if(!navigator.onLine){
+    turnstileLoading=false;
+    turnstileLoaded=false;
+    showTurnstileOfflineState();
+    return;
+  }
+
   if(turnstileLoading)return;
   turnstileLoading=true;
-
-  const finish=function(){
-    if(window.turnstile){
-      turnstileLoaded=true;
-      turnstileLoading=false;
-      console.log("CHELENQO: Cloudflare Turnstile API loaded.");
-      setTimeout(initTurnstile,50);
-      return true;
-    }
-    return false;
-  };
 
   const fail=function(code){
     turnstileLoading=false;
@@ -384,31 +381,6 @@ function loadTurnstileScript(){
     showTurnstileFailure("staff",code||"turnstile-script-load-failed");
   };
 
-  const existing=document.querySelector('script[data-chelenqo-turnstile="1"]');
-  if(existing){
-    if(finish())return;
-
-    existing.addEventListener("load",function(){
-      if(!finish())fail("turnstile-api-not-available");
-    },{once:true});
-
-    existing.addEventListener("error",function(){
-      fail("turnstile-script-load-failed");
-    },{once:true});
-
-    // Important: the original script may already have finished loading
-    // before this listener was attached. Do not leave the CAPTCHA stuck
-    // on "loading" forever.
-    setTimeout(function(){
-      if(turnstileLoading && !window.turnstile){
-        fail("turnstile-load-timeout");
-      }else if(window.turnstile){
-        finish();
-      }
-    },8000);
-    return;
-  }
-
   const script=document.createElement("script");
   script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
   script.async=true;
@@ -416,7 +388,14 @@ function loadTurnstileScript(){
   script.dataset.chelenqoTurnstile="1";
 
   script.onload=function(){
-    if(!finish())fail("turnstile-api-not-available");
+    if(window.turnstile){
+      turnstileLoaded=true;
+      turnstileLoading=false;
+      console.log("CHELENQO: Cloudflare Turnstile API loaded.");
+      setTimeout(initTurnstile,50);
+    }else{
+      fail("turnstile-api-not-available");
+    }
   };
 
   script.onerror=function(){
@@ -425,13 +404,49 @@ function loadTurnstileScript(){
 
   document.head.appendChild(script);
 
-  // Never leave either CAPTCHA container showing only the loading placeholder.
   setTimeout(function(){
     if(turnstileLoading && !window.turnstile){
-      fail("turnstile-load-timeout");
+      fail(navigator.onLine ? "turnstile-load-timeout" : "offline");
     }
-  },8000);
+  },10000);
 }
+
+function showTurnstileOfflineState(){
+  ["student","staff"].forEach(function(kind){
+    const target=kind==="student"?"studentCaptcha":"staffCaptcha";
+    const messageId=kind==="student"?"studentLoginMessage":"loginMessage";
+    const el=$(target);
+    if(!el)return;
+    el.innerHTML="";
+    const box=document.createElement("div");
+    box.className="captcha-status";
+    box.innerHTML="<b>Internet connection required for security verification.</b><br>Reconnect to the internet, then tap Retry security check.";
+    const retry=document.createElement("button");
+    retry.type="button";
+    retry.className="captcha-retry";
+    retry.textContent="Retry security check";
+    retry.onclick=function(){
+      el.innerHTML="";
+      loadTurnstileScript();
+    };
+    box.appendChild(document.createElement("br"));
+    box.appendChild(retry);
+    el.appendChild(box);
+    message(messageId,"Cloudflare security verification needs an internet connection.","error");
+  });
+}
+
+window.addEventListener("online",function(){
+  console.log("CHELENQO: Internet connection restored; retrying Turnstile.");
+  setTimeout(function(){ loadTurnstileScript(); },300);
+});
+
+window.addEventListener("offline",function(){
+  turnstileLoading=false;
+  turnstileLoaded=false;
+  showTurnstileOfflineState();
+});
+
 function ensureTurnstileLoaded(){
   if(window.turnstile){
     turnstileLoaded=true;
