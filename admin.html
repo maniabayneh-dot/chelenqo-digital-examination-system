@@ -36,7 +36,8 @@ footer{text-align:center;color:var(--muted);padding:20px;font-size:13px}
   <form id="loginForm">
     <label for="email">Administrator email</label><input id="email" type="email" autocomplete="username" required>
     <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
-    <div id="loginCaptcha" style="margin:12px 0" class="cf-turnstile" data-sitekey="0x4AAAAAAGCCoGUVEAouz5uS" data-callback="onLoginCaptchaSuccess" data-expired-callback="onLoginCaptchaExpired" data-error-callback="onLoginCaptchaError"></div>
+    <div id="loginCaptcha" style="margin:12px 0;min-height:65px"></div>
+    <p id="loginCaptchaStatus" class="muted" style="font-size:13px;margin:4px 0 10px">Loading Cloudflare security verification...</p>
     <button id="loginButton" type="submit" style="width:100%;margin-top:18px">Sign in</button>
   </form>
   <p id="loginMessage" class="message" role="alert" aria-live="polite"></p>
@@ -50,7 +51,8 @@ footer{text-align:center;color:var(--muted);padding:20px;font-size:13px}
   <form id="forgotPasswordForm">
     <label for="resetEmail">Administrator email</label>
     <input id="resetEmail" type="email" autocomplete="email" required>
-    <div id="resetCaptcha" style="margin:12px 0" class="cf-turnstile" data-sitekey="0x4AAAAAAGCCoGUVEAouz5uS" data-callback="onResetCaptchaSuccess" data-expired-callback="onResetCaptchaExpired" data-error-callback="onResetCaptchaError"></div>
+    <div id="resetCaptcha" style="margin:12px 0;min-height:65px"></div>
+    <p id="resetCaptchaStatus" class="muted" style="font-size:13px;margin:4px 0 10px">Loading Cloudflare security verification...</p>
   <button id="sendResetButton" type="submit" style="width:100%;margin-top:12px">Send reset email</button>
   </form>
   <p id="resetRequestMessage" class="message" role="alert" aria-live="polite"></p>
@@ -107,15 +109,112 @@ const SUPABASE_PUBLISHABLE_KEY="sb_publishable_fV-728OBBlzFUn3QVu3oDA_K7rQBzCw";
 const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
 let allStudents=[];let visibleStudents=[];let resetCaptchaToken="";let loginCaptchaToken="";
-function onLoginCaptchaSuccess(token){loginCaptchaToken=token||"";}
-function onLoginCaptchaExpired(){loginCaptchaToken="";}
-function onLoginCaptchaError(){loginCaptchaToken="";}
-function onResetCaptchaSuccess(token){resetCaptchaToken=token||"";}
-function onResetCaptchaExpired(){resetCaptchaToken="";}
-function onResetCaptchaError(){resetCaptchaToken="";}
-function showLogin(message=""){$("loginCard").classList.remove("hidden");$("resetCard").classList.add("hidden");$("recoveryCard").classList.add("hidden");$("rosterCard").classList.add("hidden");$("loginMessage").textContent=message}
+const TURNSTILE_SITE_KEY="0x4AAAAAAGCCoGUVEAouz5uS";
+let loginCaptchaWidget=null;
+let resetCaptchaWidget=null;
+
+function onLoginCaptchaSuccess(token){
+  loginCaptchaToken=token||"";
+  $("loginCaptchaStatus").textContent=loginCaptchaToken
+    ?"Security verification completed."
+    :"Please complete the security verification.";
+}
+function onLoginCaptchaExpired(){
+  loginCaptchaToken="";
+  $("loginCaptchaStatus").textContent="Security verification expired. Please verify again.";
+}
+function onLoginCaptchaError(){
+  loginCaptchaToken="";
+  $("loginCaptchaStatus").textContent="Security verification could not load. Please refresh the page.";
+}
+function onResetCaptchaSuccess(token){
+  resetCaptchaToken=token||"";
+  $("resetCaptchaStatus").textContent=resetCaptchaToken
+    ?"Security verification completed."
+    :"Please complete the security verification.";
+}
+function onResetCaptchaExpired(){
+  resetCaptchaToken="";
+  $("resetCaptchaStatus").textContent="Security verification expired. Please verify again.";
+}
+function onResetCaptchaError(){
+  resetCaptchaToken="";
+  $("resetCaptchaStatus").textContent="Security verification could not load. Please refresh the page.";
+}
+
+function renderLoginCaptcha(){
+  if(loginCaptchaWidget!==null)return;
+  if(!window.turnstile){
+    $("loginCaptchaStatus").textContent="Loading Cloudflare security verification...";
+    setTimeout(renderLoginCaptcha,500);
+    return;
+  }
+  try{
+    loginCaptchaWidget=window.turnstile.render("#loginCaptcha",{
+      sitekey:TURNSTILE_SITE_KEY,
+      theme:"light",
+      callback:onLoginCaptchaSuccess,
+      "expired-callback":onLoginCaptchaExpired,
+      "error-callback":onLoginCaptchaError
+    });
+    $("loginCaptchaStatus").textContent="Complete the security verification before signing in.";
+  }catch(error){
+    console.error("Login Turnstile render error:",error);
+    $("loginCaptchaStatus").textContent="CAPTCHA failed to load. Please refresh the page.";
+  }
+}
+
+function renderResetCaptcha(){
+  if(resetCaptchaWidget!==null)return;
+  if(!window.turnstile){
+    $("resetCaptchaStatus").textContent="Loading Cloudflare security verification...";
+    setTimeout(renderResetCaptcha,500);
+    return;
+  }
+  try{
+    resetCaptchaWidget=window.turnstile.render("#resetCaptcha",{
+      sitekey:TURNSTILE_SITE_KEY,
+      theme:"light",
+      callback:onResetCaptchaSuccess,
+      "expired-callback":onResetCaptchaExpired,
+      "error-callback":onResetCaptchaError
+    });
+    $("resetCaptchaStatus").textContent="Complete the security verification before requesting a reset.";
+  }catch(error){
+    console.error("Reset Turnstile render error:",error);
+    $("resetCaptchaStatus").textContent="CAPTCHA failed to load. Please refresh the page.";
+  }
+}
+
+function resetLoginCaptcha(){
+  loginCaptchaToken="";
+  if(window.turnstile&&loginCaptchaWidget!==null){
+    try{window.turnstile.reset(loginCaptchaWidget)}catch(e){}
+  }
+}
+
+function resetResetCaptcha(){
+  resetCaptchaToken="";
+  if(window.turnstile&&resetCaptchaWidget!==null){
+    try{window.turnstile.reset(resetCaptchaWidget)}catch(e){}
+  }
+}
+function showLogin(message=""){
+  $("loginCard").classList.remove("hidden");
+  $("resetCard").classList.add("hidden");
+  $("recoveryCard").classList.add("hidden");
+  $("rosterCard").classList.add("hidden");
+  $("loginMessage").textContent=message;
+  setTimeout(renderLoginCaptcha,100);
+}
 function showRoster(){$("loginCard").classList.add("hidden");$("resetCard").classList.add("hidden");$("recoveryCard").classList.add("hidden");$("rosterCard").classList.remove("hidden")}
-function showResetCard(){$("loginCard").classList.add("hidden");$("recoveryCard").classList.add("hidden");$("rosterCard").classList.add("hidden");$("resetCard").classList.remove("hidden")}
+function showResetCard(){
+  $("loginCard").classList.add("hidden");
+  $("recoveryCard").classList.add("hidden");
+  $("rosterCard").classList.add("hidden");
+  $("resetCard").classList.remove("hidden");
+  setTimeout(renderResetCaptcha,100);
+}
 function showRecoveryCard(){$("loginCard").classList.add("hidden");$("resetCard").classList.add("hidden");$("rosterCard").classList.add("hidden");$("recoveryCard").classList.remove("hidden")}
 function recoveryRedirectUrl(){return window.location.origin+window.location.pathname}
 function safeCsv(value){let s=String(value??"");if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}
@@ -212,7 +311,12 @@ async function verifyAndShow(user){
   await loadRoster();
 }
 $("forgotPasswordLink").addEventListener("click",event=>{event.preventDefault();$("resetEmail").value=$("email").value.trim();$("resetRequestMessage").textContent="";showResetCard();});
-$("backToLoginLink").addEventListener("click",event=>{event.preventDefault();showLogin("");$("email").focus();});
+$("backToLoginLink").addEventListener("click",event=>{
+  event.preventDefault();
+  resetResetCaptcha();
+  showLogin("");
+  $("email").focus();
+});
 $("forgotPasswordForm").addEventListener("submit",async event=>{
   event.preventDefault();
   const button=$("sendResetButton");button.disabled=true;button.textContent="Sending...";
@@ -256,7 +360,10 @@ $("loginForm").addEventListener("submit",async event=>{
     if(error||!data.user)throw new Error("Sign-in failed. Check your email and password.");
     await verifyAndShow(data.user);
   }catch(error){showLogin(error.message||"Unable to sign in.");}
-  finally{button.disabled=false;button.textContent="Sign in";}
+  finally{
+    button.disabled=false;
+    button.textContent="Sign in";
+  }
 });
 $("refreshButton").addEventListener("click",loadRoster);
 $("resetPasswordButton").addEventListener("click",()=>{
@@ -303,9 +410,15 @@ $("csvButton").addEventListener("click",exportCsv);
 $("searchInput").addEventListener("input",renderRoster);
 $("gradeFilter").addEventListener("change",renderRoster);
 $("sectionFilter").addEventListener("change",renderRoster);
-$("signOutButton").addEventListener("click",async()=>{await client.auth.signOut();$("loginForm").reset();showLogin("You have signed out.");});
+$("signOutButton").addEventListener("click",async()=>{
+  await client.auth.signOut();
+  $("loginForm").reset();
+  resetLoginCaptcha();
+  showLogin("You have signed out.");
+});
 (async()=>{
   if(window.location.hash.includes("type=recovery")){showRecoveryCard();return;}
+  renderLoginCaptcha();
   const {data}=await client.auth.getSession();
   if(data.session?.user){try{await verifyAndShow(data.session.user)}catch(error){showLogin(error.message)}}
 })();
