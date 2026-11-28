@@ -33,7 +33,6 @@ textarea{min-height:190px;font-family:monospace;font-size:14px}.grid{display:gri
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <link rel="preconnect" href="https://challenges.cloudflare.com">
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" async defer></script>
 </head>
 <body>
 <script>
@@ -327,7 +326,12 @@ const SUPABASE_PUBLISHABLE_KEY="sb_publishable_fV-728OBBlzFUn3QVu3oDA_K7rQBzCw";
 const REQUIRED_SCHOOL_ID="CHELENQO";
 const TURNSTILE_SITE_KEY="0x4AAAAAAGCCoGUVEAouz5uS";
 const AUTH_REDIRECT_URL="https://maniabayneh-dot.github.io/chelenqo-digital-examination-system/";
-let studentCaptchaWidget=null,staffCaptchaWidget=null,studentCaptchaToken="",staffCaptchaToken="",turnstileLoaded=false;
+let studentCaptchaWidget=null;
+let staffCaptchaWidget=null;
+let studentCaptchaToken="";
+let staffCaptchaToken="";
+let turnstileLoaded=false;
+let turnstileLoading=false;
 
 function onStudentCaptchaSuccess(token){
   studentCaptchaToken=token||"";
@@ -350,15 +354,98 @@ function onStaffCaptchaError(code){
   showTurnstileFailure("staff",code);
 }
 
+function loadTurnstileScript(){
+  if(window.turnstile){
+    turnstileLoaded=true;
+    initTurnstile();
+    return;
+  }
+  if(turnstileLoading)return;
+
+  turnstileLoading=true;
+  const script=document.createElement("script");
+  script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+  script.async=true;
+  script.defer=true;
+
+  script.onload=function(){
+    console.log("CHELENQO: Cloudflare Turnstile API loaded.");
+    turnstileLoaded=true;
+    turnstileLoading=false;
+    setTimeout(initTurnstile,100);
+  };
+
+  script.onerror=function(){
+    turnstileLoading=false;
+    turnstileLoaded=false;
+    console.error("CHELENQO: Could not load Cloudflare Turnstile.");
+    showTurnstileFailure("student","turnstile-script-load-failed");
+    showTurnstileFailure("staff","turnstile-script-load-failed");
+  };
+
+  document.head.appendChild(script);
+}
+
+function renderCaptcha(kind){
+  if(!window.turnstile){
+    loadTurnstileScript();
+    return;
+  }
+
+  const isStudent=kind==="student";
+  const container=$(isStudent?"studentCaptcha":"staffCaptcha");
+  const panel=$(isStudent?"studentPanel":"loginPanel");
+
+  if(!container||!panel)return;
+  if(panel.classList.contains("hidden"))return;
+
+  if(isStudent && studentCaptchaWidget!==null)return;
+  if(!isStudent && staffCaptchaWidget!==null)return;
+
+  container.innerHTML="";
+
+  try{
+    const widget=window.turnstile.render(container,{
+      sitekey:TURNSTILE_SITE_KEY,
+      theme:"light",
+      size:"normal",
+      appearance:"always",
+      retry:"auto",
+      "retry-interval":8000,
+      "refresh-expired":"auto",
+      callback:isStudent?onStudentCaptchaSuccess:onStaffCaptchaSuccess,
+      "expired-callback":isStudent?onStudentCaptchaExpired:onStaffCaptchaExpired,
+      "error-callback":isStudent?onStudentCaptchaError:onStaffCaptchaError
+    });
+
+    if(isStudent)studentCaptchaWidget=widget;
+    else staffCaptchaWidget=widget;
+
+    console.log("CHELENQO: Turnstile rendered successfully:",kind,widget);
+  }catch(err){
+    console.error("CHELENQO: Turnstile render error:",err);
+    showTurnstileFailure(kind,err.message||"turnstile-render-error");
+  }
+}
+
+function initTurnstile(){
+  if(!window.turnstile)return;
+  turnstileLoaded=true;
+  renderCaptcha("student");
+  renderCaptcha("staff");
+}
+
 function showTurnstileFailure(kind,code){
   const target=kind==="student"?"studentCaptcha":"staffCaptcha";
   const messageId=kind==="student"?"studentLoginMessage":"loginMessage";
   const el=$(target);
   if(!el)return;
+
   el.innerHTML="";
 
   const box=document.createElement("div");
   box.className="captcha-status";
+
   const text=document.createElement("div");
   text.innerHTML="<b>Cloudflare security verification could not load.</b><br>Turnstile error: "+String(code||"unknown");
 
@@ -366,114 +453,64 @@ function showTurnstileFailure(kind,code){
   retry.type="button";
   retry.className="captcha-retry";
   retry.textContent="Retry security check";
+
   retry.onclick=function(){
     if(kind==="student"){
       studentCaptchaToken="";
-      if(studentCaptchaWidget!==null && window.turnstile){
+      if(studentCaptchaWidget!==null&&window.turnstile){
         try{window.turnstile.remove(studentCaptchaWidget);}catch(e){}
       }
       studentCaptchaWidget=null;
     }else{
       staffCaptchaToken="";
-      if(staffCaptchaWidget!==null && window.turnstile){
+      if(staffCaptchaWidget!==null&&window.turnstile){
         try{window.turnstile.remove(staffCaptchaWidget);}catch(e){}
       }
       staffCaptchaWidget=null;
     }
+
     el.innerHTML="";
-    renderCaptcha(kind);
+    loadTurnstileScript();
+    setTimeout(function(){renderCaptcha(kind);},500);
   };
 
   box.appendChild(text);
   box.appendChild(document.createElement("br"));
   box.appendChild(retry);
   el.appendChild(box);
-  message(messageId,"The Cloudflare security check could not start. Verify the Turnstile hostname and site key.","error");
+
+  message(
+    messageId,
+    "The Cloudflare security check could not start. Check the Turnstile site key and hostname configuration.",
+    "error"
+  );
 }
 
-function renderCaptcha(kind){
+function resetCaptcha(kind){
   if(!window.turnstile)return;
 
-  const isStudent=kind==="student";
-  const container=$(isStudent?"studentCaptcha":"staffCaptcha");
-  const panel=isStudent?$("studentPanel"):$("loginPanel");
-  if(!container || !panel || panel.classList.contains("hidden"))return;
-
-  if(isStudent && studentCaptchaWidget!==null)return;
-  if(!isStudent && staffCaptchaWidget!==null)return;
-
-  window.turnstile.ready(function(){
-    if(isStudent && studentCaptchaWidget!==null)return;
-    if(!isStudent && staffCaptchaWidget!==null)return;
-
-    container.innerHTML="";
-
-    try{
-      const widget=window.turnstile.render(container,{
-        sitekey:TURNSTILE_SITE_KEY,
-        theme:"light",
-        size:"normal",
-        appearance:"always",
-        retry:"auto",
-        "retry-interval":8000,
-        "refresh-expired":"auto",
-        callback:isStudent?onStudentCaptchaSuccess:onStaffCaptchaSuccess,
-        "expired-callback":isStudent?onStudentCaptchaExpired:onStaffCaptchaExpired,
-        "error-callback":isStudent?onStudentCaptchaError:onStaffCaptchaError
-      });
-
-      if(isStudent)studentCaptchaWidget=widget;
-      else staffCaptchaWidget=widget;
-
-      console.log("CHELENQO Turnstile rendered:",kind,widget);
-    }catch(err){
-      console.error("Turnstile render error:",err);
-      showTurnstileFailure(kind,err.message||"render-error");
+  if(kind==="student"){
+    studentCaptchaToken="";
+    if(studentCaptchaWidget!==null){
+      try{window.turnstile.reset(studentCaptchaWidget);}catch(e){}
     }
-  });
-}
-
-function initTurnstile(){
-  if(!window.turnstile)return;
-  renderCaptcha("student");
-  renderCaptcha("staff");
-}
-
-function ensureTurnstileLoaded(){
-  if(window.turnstile){
-    initTurnstile();
-    return;
+  }else{
+    staffCaptchaToken="";
+    if(staffCaptchaWidget!==null){
+      try{window.turnstile.reset(staffCaptchaWidget);}catch(e){}
+    }
   }
-
-  let attempts=0;
-  const timer=setInterval(function(){
-    attempts++;
-    if(window.turnstile){
-      clearInterval(timer);
-      initTurnstile();
-    }else if(attempts>=40){
-      clearInterval(timer);
-      if($("studentCaptcha") && !$("studentCaptcha").querySelector("iframe")){
-        showTurnstileFailure("student","turnstile-script-not-loaded");
-      }
-      if($("staffCaptcha") && !$("staffCaptcha").querySelector("iframe")){
-        showTurnstileFailure("staff","turnstile-script-not-loaded");
-      }
-    }
-  },500);
 }
 
-window.onTurnstileLoad=function(){
-  console.log("Cloudflare Turnstile API loaded.");
-  initTurnstile();
-};
-
-window.addEventListener("load",function(){
-  setTimeout(ensureTurnstileLoaded,300);
+window.addEventListener("DOMContentLoaded",function(){
+  setTimeout(function(){loadTurnstileScript();},300);
 });
 
-document.addEventListener("DOMContentLoaded",function(){
-  setTimeout(ensureTurnstileLoaded,300);
+window.addEventListener("load",function(){
+  setTimeout(function(){
+    if(window.turnstile) initTurnstile();
+    else loadTurnstileScript();
+  },500);
 });
 
 function openLoginPanel(){
