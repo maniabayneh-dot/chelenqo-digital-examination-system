@@ -34,7 +34,6 @@ textarea{min-height:190px;font-family:monospace;font-size:14px}.grid{display:gri
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <link rel="preconnect" href="https://challenges.cloudflare.com">
 <!-- Cloudflare Turnstile: load the official API early, then render explicitly when each login panel is visible. -->
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" defer></script>
 </head>
 <body>
 <script>
@@ -367,8 +366,9 @@ function onStaffCaptchaError(code){
 }
 
 function loadTurnstileScript(){
-  /* The API is loaded in <head>. This function is only a recovery path
-     for a temporary network/script-load failure. */
+  /* Load Turnstile exactly once. The previous version could start a second
+     loader while the deferred <head> script was still loading, which can
+     leave the explicit widgets blank or non-responsive on mobile browsers. */
   if(window.turnstile){
     turnstileLoaded=true;
     turnstileLoading=false;
@@ -384,6 +384,13 @@ function loadTurnstileScript(){
   }
 
   if(turnstileLoading)return;
+
+  const existing=document.querySelector('script[data-chelenqo-turnstile="1"]');
+  if(existing){
+    turnstileLoading=true;
+    return;
+  }
+
   turnstileLoading=true;
 
   const fail=function(code){
@@ -421,7 +428,7 @@ function loadTurnstileScript(){
     if(turnstileLoading && !window.turnstile){
       fail(navigator.onLine ? "turnstile-load-timeout" : "offline");
     }
-  },10000);
+  },15000);
 }
 
 function showTurnstileOfflineState(){
