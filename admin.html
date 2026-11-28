@@ -26,7 +26,15 @@ footer{text-align:center;color:var(--muted);padding:20px;font-size:13px}
 .academic-wrap{overflow:auto}.academic-table{width:100%;border-collapse:collapse;min-width:1250px}.academic-table th,.academic-table td{border:1px solid var(--line);padding:8px;font-size:12px;text-align:center}.academic-table th{background:#f8fafc}.academic-table .student-name{text-align:left;white-space:nowrap}.mark-input{width:78px;padding:7px;font-size:12px}.status-pass{color:#166534;font-weight:700}.status-fail{color:#b42318;font-weight:700}.academic-controls{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin:15px 0}.academic-note{font-size:13px;color:var(--muted)}
 @media print{body{background:white}header{background:white;color:black;padding:8px}main{max-width:none;margin:0;padding:0}.no-print,#loginCard,footer{display:none!important}.card{box-shadow:none;padding:8px;margin:0}.tablewrap{overflow:visible}table{min-width:0}th,td{font-size:10px;padding:6px}}
 </style>
-<script data-chelenqo-turnstile="1" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+<script>
+window.chelenqoTurnstileReady=false;
+window.chelenqoTurnstileReadyCallback=function(){
+  window.chelenqoTurnstileReady=true;
+  if(typeof renderLoginCaptcha==="function")renderLoginCaptcha();
+  if(typeof renderResetCaptcha==="function")renderResetCaptcha();
+};
+</script>
+<script data-chelenqo-turnstile="1" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=chelenqoTurnstileReadyCallback" async defer></script>
 </head>
 <body>
 <header><h1>CHELENQO SECONDARY SCHOOL</h1><p>Student Roster Management</p></header>
@@ -175,7 +183,6 @@ function renderLoginCaptcha(){
   if(loginCaptchaWidget!==null)return;
   if(!window.turnstile){
     $("loginCaptchaStatus").textContent="Loading Cloudflare security verification...";
-    setTimeout(renderLoginCaptcha,500);
     return;
   }
   try{
@@ -197,7 +204,6 @@ function renderResetCaptcha(){
   if(resetCaptchaWidget!==null)return;
   if(!window.turnstile){
     $("resetCaptchaStatus").textContent="Loading Cloudflare security verification...";
-    setTimeout(renderResetCaptcha,500);
     return;
   }
   try{
@@ -375,7 +381,13 @@ $("recoveryForm").addEventListener("submit",async event=>{
     if(error)throw error;
     $("recoveryMessage").className="success";
     $("recoveryMessage").textContent="Password updated successfully. You can now sign in with your new password.";
-    setTimeout(async()=>{await client.auth.signOut();showLogin("Password reset complete. Sign in with your new password.");},1200);
+    setTimeoutsetTimeout(function(){
+  if(!window.turnstile){
+    $("loginCaptchaStatus").textContent="Cloudflare verification is not loading. Please refresh the page.";
+  }
+},10000);
+
+(async()=>{await client.auth.signOut();showLogin("Password reset complete. Sign in with your new password.");},1200);
   }catch(error){$("recoveryMessage").textContent=error.message||"Could not update the password.";}
   finally{button.disabled=false;button.textContent="Update password";}
 });
