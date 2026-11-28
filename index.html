@@ -33,9 +33,16 @@ textarea{min-height:190px;font-family:monospace;font-size:14px}.grid{display:gri
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
 window.onTurnstileLoad=function(){
-  window.turnstileLoaded=true;
   window.dispatchEvent(new Event("turnstileloaded"));
 };
+
+window.addEventListener("load",function(){
+  setTimeout(function(){
+    if(typeof ensureTurnstileLoaded==="function"){
+      ensureTurnstileLoaded();
+    }
+  },300);
+});
 </script>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" async defer></script>
 </head>
@@ -390,7 +397,7 @@ function renderTurnstile(kind,el){
   try{
     el.innerHTML="";
     const selector=kind==="student"?"#studentCaptcha":"#staffCaptcha";
-    return window.turnstile.render(selector,options);
+    return window.turnstile.render(el,options);
   }catch(err){
     console.error("Turnstile render error:",err);
     showTurnstileFailure(kind,err.message||"render-error");
@@ -898,7 +905,7 @@ $("importStudentExcelButton").addEventListener("click",async()=>{
  const file=$("studentExcelFile").files?.[0];
  try{
   if(!file)throw Error("Choose an Excel file first.");
-  if(!/\\.xlsx?$/i.test(file.name))throw Error("Please choose an .xlsx or .xls Excel file.");
+  if(!/\.xlsx?$/i.test(file.name))throw Error("Please choose an .xlsx or .xls Excel file.");
   if(!window.XLSX)throw Error("Excel reader did not load. Refresh the page and try again.");
   $("importStudentExcelButton").disabled=true;
   message("studentExcelMessage","Reading Excel workbook…","muted");
@@ -919,7 +926,9 @@ $("importStudentExcelButton").addEventListener("click",async()=>{
    if(!name||!grade||!section||!stream)throw Error("Row "+(index+2)+" must contain Student Name, Grade, Section and Stream.");
    return {name,grade:String(Number(grade)),section,stream};
   });
-  $("studentBatchInput").value=rows.map(r=>[r.name,r.grade,r.stream,r.section].join(" | ")).join("\\n");
+  $("studentBatchInput").value=rows
+  .map(r=>[r.name,r.grade,r.stream,r.section].join(" | "))
+  .join("\n");
   message("studentExcelMessage",rows.length+" student row(s) imported. Review the list below, then select Generate student IDs and temporary passwords.","success");
  }catch(err){message("studentExcelMessage",err.message||"Could not import the Excel file.");}
  finally{$("importStudentExcelButton").disabled=false;}
@@ -929,7 +938,10 @@ $("createStudentAccountsButton").addEventListener("click",async()=>{
  if(currentRole!=="admin"||!await refreshAdmin()){
   message("studentAccountsMessage","Administrator sign-in required.");return;
  }
- const lines=$("studentBatchInput").value.split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean);
+ const lines=$("studentBatchInput").value
+  .split(/\r?\n/)
+  .map(x=>x.trim())
+  .filter(Boolean);
  if(!lines.length){message("studentAccountsMessage","Enter at least one student.");return;}
  if(lines.length>100){message("studentAccountsMessage","Create no more than 100 student accounts in one batch.");return;}
  const rows=[];
@@ -959,9 +971,19 @@ $("createStudentAccountsButton").addEventListener("click",async()=>{
   }
   generatedStudentAccounts=data.credentials;
   const headers=["Student ID","Full Name","Grade","Stream","Section","Age","Sex","Temporary Password"];
-  $("studentAccountsOutput").value=[headers.join("\\t"),...generatedStudentAccounts.map(r=>[
-   r.student_id,r.full_name,r.grade_level,r.stream||"General",r.section,r.age??"",r.sex??"",r.temporary_password
-  ].map(v=>String(v).replaceAll("\\t"," ")).join("\\t"))].join("\\n");
+  $("studentAccountsOutput").value=[
+  headers.join("\t"),
+  ...generatedStudentAccounts.map(r=>[
+    r.student_id,
+    r.full_name,
+    r.grade_level,
+    r.stream || "General",
+    r.section,
+    r.age ?? "",
+    r.sex ?? "",
+    r.temporary_password
+  ].map(v=>String(v).replaceAll("\t"," ")).join("\t"))
+].join("\n");
   $("studentAccountsPanel").classList.remove("hidden");
   $("studentBatchInput").value="";
   message("studentAccountsMessage",generatedStudentAccounts.length+" student accounts created. Save the credential list securely now.","success");
@@ -1153,7 +1175,8 @@ async function previewExam(ex){
    const card=document.createElement("div");
    card.className="item";
    const heading=document.createElement("strong");
-   heading.textContent=`Question ${index+1} (${Number(question.marks)||1} mark${Number(question.marks)||1===1?"":"s"})`;
+   const markCount=Number(question.marks)||1;
+   heading.textContent=`Question ${index+1} (${markCount} mark${markCount===1?"":"s"})`;
    const text=document.createElement("p");
    text.className="question";
    text.textContent=question.question_text||"";
@@ -1216,7 +1239,7 @@ function getResultGradeValue(){
  const raw=String(select?.value||"").trim();
  if(/^(9|10|11|12)$/.test(raw))return raw;
  const text=String(select?.selectedOptions?.[0]?.textContent||"").trim();
- const match=text.match(/\\b(9|10|11|12)\\b/);
+ const match=text.match(/\b(9|10|11|12)\b/);
  return match?match[1]:"";
 }
 async function loadResultFilterOptions(){
