@@ -20,7 +20,8 @@ textarea{min-height:190px;font-family:monospace;font-size:14px}.grid{display:gri
 .notice{padding:12px;border-radius:8px;background:#fff7ed;color:#9a3412;line-height:1.5}
 .success{padding:12px;border-radius:8px;background:#f0fdf4;color:#166534;line-height:1.5}
 .error{color:#b91c1c;line-height:1.5}.muted{color:#64748b;font-size:14px}.item{padding:12px;border:1px solid #e2e8f0;border-radius:8px;margin:9px 0}
-.captcha-box{padding:8px 0;margin:8px 0;min-height:78px}
+.captcha-box{padding:8px 0;margin:8px 0;min-height:90px;display:block}
+.captcha-box:empty::before{content:"Cloudflare security verification is loading…";display:block;padding:12px;border:1px dashed #cbd5e1;border-radius:7px;color:#64748b;background:#f8fafc;font-size:14px}
 .captcha-status{padding:10px;border:1px dashed #cbd5e1;border-radius:7px;color:#64748b;background:#f8fafc;font-size:14px}
 .captcha-retry{background:#475569;font-size:14px;padding:9px 12px;margin-top:8px}
 .option{display:block;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:7px;padding:13px;margin:10px 0;cursor:pointer;font-weight:normal}
@@ -54,7 +55,7 @@ window.addEventListener("load",function(){
 </header>
 <nav>
 <button id="studentTab" type="button">Student Examination</button>
-<button id="loginTab" type="button" class="secondary" aria-controls="loginPanel" onclick="document.getElementById('studentPanel').classList.add('hidden');document.getElementById('loginPanel').classList.remove('hidden');setTimeout(function(){if(typeof openLoginPanel==='function')openLoginPanel();},0)">Administrator Sign-in</button>
+<button id="loginTab" type="button" class="secondary" aria-controls="loginPanel">Administrator Sign-in</button>
 <button id="teacherTab" type="button" class="secondary hidden">Teacher / Admin Dashboard</button>
 <button id="resultsTab" type="button" class="secondary hidden">Results</button>
 <button id="signOutTab" type="button" class="danger hidden">Sign out</button>
@@ -68,7 +69,7 @@ window.addEventListener("load",function(){
 <input id="studentIdInput" maxlength="40" required autocomplete="username" autocapitalize="characters" placeholder="CHS-09-0001">
 <label for="studentPasswordInput">Password</label>
 <input id="studentPasswordInput" type="password" required autocomplete="current-password">
-<div id="studentCaptcha" class="captcha-box" aria-label="Student CAPTCHA verification"></div>
+<div id="studentCaptcha" class="captcha-box" aria-label="Student CAPTCHA verification"><div class="captcha-status">Cloudflare security verification will appear here.</div></div>
 <button id="studentLoginButton" class="primary">Student sign in</button>
 <p id="studentLoginMessage" role="alert"></p>
 </form>
@@ -124,7 +125,7 @@ window.addEventListener("load",function(){
 <input id="loginEmail" type="email" required autocomplete="username" placeholder="teacher@example.com">
 <label for="loginPassword">Password</label>
 <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Enter your password">
-<div id="staffCaptcha" class="captcha-box" aria-label="Staff CAPTCHA verification"></div>
+<div id="staffCaptcha" class="captcha-box" aria-label="Staff CAPTCHA verification"><div class="captcha-status">Cloudflare security verification will appear here.</div></div>
 <div>
 <button id="forgotPasswordButton" type="button" class="secondary">Forgot password?</button>
 </div>
@@ -384,6 +385,9 @@ function renderTurnstile(kind,el){
     theme: "light",
     size: "normal",
     appearance: "always",
+    retry: "auto",
+    "retry-interval": 8000,
+    "refresh-expired": "auto",
     callback: isStudent ? onStudentCaptchaSuccess : onStaffCaptchaSuccess,
     "expired-callback": isStudent ? onStudentCaptchaExpired : onStaffCaptchaExpired,
     "error-callback": function(code){
@@ -413,8 +417,8 @@ function initTurnstile(){
 
   if(!window.turnstile){
     const status = '<div class="captcha-status">Loading Cloudflare security verification…</div>';
-    if(studentVisible && studentEl && !studentEl.querySelector("iframe")) studentEl.innerHTML = status;
-    if(staffVisible && staffEl && !staffEl.querySelector("iframe")) staffEl.innerHTML = status;
+    if(studentVisible && studentEl && !studentEl.querySelector("iframe") && !studentEl.querySelector(".captcha-status")) studentEl.innerHTML = status;
+    if(staffVisible && staffEl && !staffEl.querySelector("iframe") && !staffEl.querySelector(".captcha-status")) staffEl.innerHTML = status;
     return;
   }
 
@@ -467,12 +471,13 @@ function openLoginPanel(){
   showPanel("loginPanel");
   const email=$("loginEmail");
   if(email)email.focus();
-  // The staff CAPTCHA is intentionally rendered only after the login panel
-  // becomes visible.
-  setTimeout(ensureTurnstileLoaded,50);
+  // Render the staff Turnstile only after its panel is visible.
   setTimeout(function(){
-    if(!staffCaptchaWidget) ensureTurnstileLoaded();
-  },1000);
+    ensureTurnstileLoaded();
+    setTimeout(function(){
+      if(!staffCaptchaWidget && window.turnstile) initTurnstile();
+    },800);
+  },50);
 }
 
 function openResetPanel(){
