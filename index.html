@@ -357,22 +357,34 @@ function onStaffCaptchaError(code){
 function loadTurnstileScript(){
   if(window.turnstile){
     turnstileLoaded=true;
-    initTurnstile();
+    turnstileLoading=false;
+    setTimeout(initTurnstile,0);
     return;
   }
   if(turnstileLoading)return;
-
   turnstileLoading=true;
+
+  const existing=document.querySelector('script[data-chelenqo-turnstile="1"]');
+  if(existing){
+    existing.addEventListener("load",function(){
+      turnstileLoaded=!!window.turnstile;
+      turnstileLoading=false;
+      if(turnstileLoaded)initTurnstile();
+    },{once:true});
+    return;
+  }
+
   const script=document.createElement("script");
   script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
   script.async=true;
   script.defer=true;
+  script.dataset.chelenqoTurnstile="1";
 
   script.onload=function(){
-    console.log("CHELENQO: Cloudflare Turnstile API loaded.");
     turnstileLoaded=true;
     turnstileLoading=false;
-    setTimeout(initTurnstile,100);
+    console.log("CHELENQO: Cloudflare Turnstile API loaded.");
+    setTimeout(initTurnstile,50);
   };
 
   script.onerror=function(){
@@ -386,12 +398,16 @@ function loadTurnstileScript(){
   document.head.appendChild(script);
 }
 
-function renderCaptcha(kind){
-  if(!window.turnstile){
-    loadTurnstileScript();
+function ensureTurnstileLoaded(){
+  if(window.turnstile){
+    turnstileLoaded=true;
+    initTurnstile();
     return;
   }
+  loadTurnstileScript();
+}
 
+function renderCaptcha(kind){
   const isStudent=kind==="student";
   const container=$(isStudent?"studentCaptcha":"staffCaptcha");
   const panel=$(isStudent?"studentPanel":"loginPanel");
@@ -399,8 +415,16 @@ function renderCaptcha(kind){
   if(!container||!panel)return;
   if(panel.classList.contains("hidden"))return;
 
+  if(!window.turnstile){
+    loadTurnstileScript();
+    return;
+  }
+
   if(isStudent && studentCaptchaWidget!==null)return;
   if(!isStudent && staffCaptchaWidget!==null)return;
+
+  if(isStudent)studentCaptchaToken="";
+  else staffCaptchaToken="";
 
   container.innerHTML="";
 
@@ -429,10 +453,22 @@ function renderCaptcha(kind){
 }
 
 function initTurnstile(){
-  if(!window.turnstile)return;
+  if(!window.turnstile){
+    loadTurnstileScript();
+    return;
+  }
+
   turnstileLoaded=true;
-  renderCaptcha("student");
-  renderCaptcha("staff");
+
+  const studentPanel=$( "studentPanel" );
+  if(studentPanel && !studentPanel.classList.contains("hidden")){
+    renderCaptcha("student");
+  }
+
+  const loginPanel=$( "loginPanel" );
+  if(loginPanel && !loginPanel.classList.contains("hidden")){
+    renderCaptcha("staff");
+  }
 }
 
 function showTurnstileFailure(kind,code){
