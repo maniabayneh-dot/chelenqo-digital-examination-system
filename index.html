@@ -45,6 +45,7 @@ window.addEventListener("load",function(){
   },300);
 });
 </script>
+<link rel="preconnect" href="https://challenges.cloudflare.com">
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" async defer></script>
 </head>
 <body>
@@ -422,15 +423,22 @@ function initTurnstile(){
     return;
   }
 
-  if(studentVisible && studentEl && !studentCaptchaWidget){
-    studentEl.innerHTML = "";
-    studentCaptchaWidget = renderTurnstile("student", studentEl);
-  }
+  // Cloudflare can expose window.turnstile before its internal API is ready.
+  // Wait for Turnstile.ready() before rendering either widget.
+  window.turnstile.ready(function(){
+    const currentStudentVisible = $("studentPanel") && !$("studentPanel").classList.contains("hidden");
+    const currentStaffVisible = $("loginPanel") && !$("loginPanel").classList.contains("hidden");
 
-  if(staffVisible && staffEl && !staffCaptchaWidget){
-    staffEl.innerHTML = "";
-    staffCaptchaWidget = renderTurnstile("staff", staffEl);
-  }
+    if(currentStudentVisible && $("studentCaptcha") && !studentCaptchaWidget){
+      $("studentCaptcha").innerHTML = "";
+      studentCaptchaWidget = renderTurnstile("student", $("studentCaptcha"));
+    }
+
+    if(currentStaffVisible && $("staffCaptcha") && !staffCaptchaWidget){
+      $("staffCaptcha").innerHTML = "";
+      staffCaptchaWidget = renderTurnstile("staff", $("staffCaptcha"));
+    }
+  });
 }
 
 function ensureTurnstileLoaded(){
