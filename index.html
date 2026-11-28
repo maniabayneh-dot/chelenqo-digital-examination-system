@@ -34,10 +34,24 @@ textarea{min-height:190px;font-family:monospace;font-size:14px}.grid{display:gri
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <link rel="preconnect" href="https://challenges.cloudflare.com">
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" async defer></script>
-<link rel="preconnect" href="https://challenges.cloudflare.com">
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" async defer></script>
 </head>
 <body>
+<script>
+(function(){
+  function openAdminLoginFallback(){
+    var student=document.getElementById("studentPanel");
+    var login=document.getElementById("loginPanel");
+    if(student) student.classList.add("hidden");
+    if(login) login.classList.remove("hidden");
+    var email=document.getElementById("loginEmail");
+    if(email) setTimeout(function(){email.focus();},0);
+  }
+  window.addEventListener("DOMContentLoaded",function(){
+    var button=document.getElementById("loginTab");
+    if(button) button.addEventListener("click",openAdminLoginFallback,true);
+  });
+})();
+</script>
 <header>
 <h1>CHELENQO SECONDARY SCHOOL</h1>
 <p>Digital Examination System</p>
