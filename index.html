@@ -32,19 +32,8 @@ textarea{min-height:190px;font-family:monospace;font-size:14px}.grid{display:gri
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script>
-window.onTurnstileLoad=function(){
-  window.dispatchEvent(new Event("turnstileloaded"));
-};
-
-window.addEventListener("load",function(){
-  setTimeout(function(){
-    if(typeof ensureTurnstileLoaded==="function"){
-      ensureTurnstileLoaded();
-    }
-  },300);
-});
-</script>
+<link rel="preconnect" href="https://challenges.cloudflare.com">
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" async defer></script>
 <link rel="preconnect" href="https://challenges.cloudflare.com">
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" async defer></script>
 </head>
@@ -70,7 +59,7 @@ window.addEventListener("load",function(){
 <input id="studentIdInput" maxlength="40" required autocomplete="username" autocapitalize="characters" placeholder="CHS-09-0001">
 <label for="studentPasswordInput">Password</label>
 <input id="studentPasswordInput" type="password" required autocomplete="current-password">
-<div id="studentCaptcha" class="captcha-box" aria-label="Student CAPTCHA verification"><div class="captcha-status">Cloudflare security verification will appear here.</div></div>
+<div id="studentCaptcha" class="captcha-box" aria-label="Student CAPTCHA verification"></div>
 <button id="studentLoginButton" class="primary">Student sign in</button>
 <p id="studentLoginMessage" role="alert"></p>
 </form>
@@ -126,7 +115,7 @@ window.addEventListener("load",function(){
 <input id="loginEmail" type="email" required autocomplete="username" placeholder="teacher@example.com">
 <label for="loginPassword">Password</label>
 <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Enter your password">
-<div id="staffCaptcha" class="captcha-box" aria-label="Staff CAPTCHA verification"><div class="captcha-status">Cloudflare security verification will appear here.</div></div>
+<div id="staffCaptcha" class="captcha-box" aria-label="Staff CAPTCHA verification"></div>
 <div>
 <button id="forgotPasswordButton" type="button" class="secondary">Forgot password?</button>
 </div>
@@ -334,6 +323,7 @@ function onStudentCaptchaExpired(){studentCaptchaToken="";}
 function onStudentCaptchaError(code){
   studentCaptchaToken="";
   console.error("Student Turnstile error:",code);
+  showTurnstileFailure("student",code);
 }
 function onStaffCaptchaSuccess(token){
   staffCaptchaToken=token||"";
@@ -343,12 +333,7 @@ function onStaffCaptchaExpired(){staffCaptchaToken="";}
 function onStaffCaptchaError(code){
   staffCaptchaToken="";
   console.error("Staff Turnstile error:",code);
-}
-
-function turnstileStatusText(kind){
-  return kind==="student"
-    ?"Security verification is loading…"
-    :"Security verification is loading…";
+  showTurnstileFailure("staff",code);
 }
 
 function showTurnstileFailure(kind,code){
@@ -356,106 +341,103 @@ function showTurnstileFailure(kind,code){
   const messageId=kind==="student"?"studentLoginMessage":"loginMessage";
   const el=$(target);
   if(!el)return;
-  const safeCode=String(code||"unknown");
   el.innerHTML="";
+
   const box=document.createElement("div");
   box.className="captcha-status";
-  box.innerHTML="<b>Security verification could not load.</b><br>Turnstile error: "+safeCode;
+  const text=document.createElement("div");
+  text.innerHTML="<b>Cloudflare security verification could not load.</b><br>Turnstile error: "+String(code||"unknown");
+
   const retry=document.createElement("button");
   retry.type="button";
   retry.className="captcha-retry";
   retry.textContent="Retry security check";
   retry.onclick=function(){
-    if(kind==="student")studentCaptchaWidget=null;
-    else staffCaptchaWidget=null;
+    if(kind==="student"){
+      studentCaptchaToken="";
+      if(studentCaptchaWidget!==null && window.turnstile){
+        try{window.turnstile.remove(studentCaptchaWidget);}catch(e){}
+      }
+      studentCaptchaWidget=null;
+    }else{
+      staffCaptchaToken="";
+      if(staffCaptchaWidget!==null && window.turnstile){
+        try{window.turnstile.remove(staffCaptchaWidget);}catch(e){}
+      }
+      staffCaptchaWidget=null;
+    }
     el.innerHTML="";
-    initTurnstile();
+    renderCaptcha(kind);
   };
+
+  box.appendChild(text);
   box.appendChild(document.createElement("br"));
   box.appendChild(retry);
   el.appendChild(box);
-  message(messageId,"The security check could not start. If this continues, verify that the Turnstile sitekey allows maniabayneh-dot.github.io.","error");
+  message(messageId,"The Cloudflare security check could not start. Verify the Turnstile hostname and site key.","error");
 }
 
-function renderTurnstile(kind,el){
-  if(!el || !window.turnstile) return null;
+function renderCaptcha(kind){
+  if(!window.turnstile)return;
 
-  const isStudent = kind === "student";
-  const options = {
-    sitekey: TURNSTILE_SITE_KEY,
-    theme: "light",
-    size: "normal",
-    appearance: "always",
-    retry: "auto",
-    "retry-interval": 8000,
-    "refresh-expired": "auto",
-    callback: isStudent ? onStudentCaptchaSuccess : onStaffCaptchaSuccess,
-    "expired-callback": isStudent ? onStudentCaptchaExpired : onStaffCaptchaExpired,
-    "error-callback": function(code){
-      if(isStudent) studentCaptchaToken = "";
-      else staffCaptchaToken = "";
-      showTurnstileFailure(kind, code);
-    }
-  };
+  const isStudent=kind==="student";
+  const container=$(isStudent?"studentCaptcha":"staffCaptcha");
+  const panel=isStudent?$("studentPanel"):$("loginPanel");
+  if(!container || !panel || panel.classList.contains("hidden"))return;
 
-  try{
-    el.innerHTML = "";
-    return window.turnstile.render(el, options);
-  }catch(err){
-    console.error("Turnstile render error:", err);
-    showTurnstileFailure(kind, err.message || "render-error");
-    return null;
-  }
-}
+  if(isStudent && studentCaptchaWidget!==null)return;
+  if(!isStudent && staffCaptchaWidget!==null)return;
 
-function initTurnstile(){
-  const studentEl = $("studentCaptcha");
-  const staffEl = $("staffCaptcha");
-  const studentVisible = $("studentPanel") && !$("studentPanel").classList.contains("hidden");
-  const staffVisible = $("loginPanel") && !$("loginPanel").classList.contains("hidden");
-
-  if(!studentVisible && !staffVisible) return;
-
-  if(!window.turnstile){
-    const status = '<div class="captcha-status">Loading Cloudflare security verification…</div>';
-    if(studentVisible && studentEl && !studentEl.querySelector("iframe") && !studentEl.querySelector(".captcha-status")) studentEl.innerHTML = status;
-    if(staffVisible && staffEl && !staffEl.querySelector("iframe") && !staffEl.querySelector(".captcha-status")) staffEl.innerHTML = status;
-    return;
-  }
-
-  // Cloudflare can expose window.turnstile before its internal API is ready.
-  // Wait for Turnstile.ready() before rendering either widget.
   window.turnstile.ready(function(){
-    const currentStudentVisible = $("studentPanel") && !$("studentPanel").classList.contains("hidden");
-    const currentStaffVisible = $("loginPanel") && !$("loginPanel").classList.contains("hidden");
+    if(isStudent && studentCaptchaWidget!==null)return;
+    if(!isStudent && staffCaptchaWidget!==null)return;
 
-    if(currentStudentVisible && $("studentCaptcha") && !studentCaptchaWidget){
-      $("studentCaptcha").innerHTML = "";
-      studentCaptchaWidget = renderTurnstile("student", $("studentCaptcha"));
-    }
+    container.innerHTML="";
 
-    if(currentStaffVisible && $("staffCaptcha") && !staffCaptchaWidget){
-      $("staffCaptcha").innerHTML = "";
-      staffCaptchaWidget = renderTurnstile("staff", $("staffCaptcha"));
+    try{
+      const widget=window.turnstile.render(container,{
+        sitekey:TURNSTILE_SITE_KEY,
+        theme:"light",
+        size:"normal",
+        appearance:"always",
+        retry:"auto",
+        "retry-interval":8000,
+        "refresh-expired":"auto",
+        callback:isStudent?onStudentCaptchaSuccess:onStaffCaptchaSuccess,
+        "expired-callback":isStudent?onStudentCaptchaExpired:onStaffCaptchaExpired,
+        "error-callback":isStudent?onStudentCaptchaError:onStaffCaptchaError
+      });
+
+      if(isStudent)studentCaptchaWidget=widget;
+      else staffCaptchaWidget=widget;
+
+      console.log("CHELENQO Turnstile rendered:",kind,widget);
+    }catch(err){
+      console.error("Turnstile render error:",err);
+      showTurnstileFailure(kind,err.message||"render-error");
     }
   });
 }
 
-function ensureTurnstileLoaded(){
-  initTurnstile();
+function initTurnstile(){
+  if(!window.turnstile)return;
+  renderCaptcha("student");
+  renderCaptcha("staff");
+}
 
+function ensureTurnstileLoaded(){
   if(window.turnstile){
     initTurnstile();
     return;
   }
 
-  let attempts = 0;
-  const timer = setInterval(function(){
+  let attempts=0;
+  const timer=setInterval(function(){
     attempts++;
     if(window.turnstile){
       clearInterval(timer);
       initTurnstile();
-    }else if(attempts >= 40){
+    }else if(attempts>=40){
       clearInterval(timer);
       if($("studentCaptcha") && !$("studentCaptcha").querySelector("iframe")){
         showTurnstileFailure("student","turnstile-script-not-loaded");
@@ -467,25 +449,28 @@ function ensureTurnstileLoaded(){
   },500);
 }
 
-window.addEventListener("turnstileloaded", function(){
-  setTimeout(initTurnstile, 0);
+window.onTurnstileLoad=function(){
+  console.log("Cloudflare Turnstile API loaded.");
+  initTurnstile();
+};
+
+window.addEventListener("load",function(){
+  setTimeout(ensureTurnstileLoaded,300);
 });
 
-document.addEventListener("DOMContentLoaded", function(){
-  setTimeout(ensureTurnstileLoaded, 100);
+document.addEventListener("DOMContentLoaded",function(){
+  setTimeout(ensureTurnstileLoaded,300);
 });
 
 function openLoginPanel(){
   showPanel("loginPanel");
   const email=$("loginEmail");
   if(email)email.focus();
-  // Render the staff Turnstile only after its panel is visible.
+
   setTimeout(function(){
-    ensureTurnstileLoaded();
-    setTimeout(function(){
-      if(!staffCaptchaWidget && window.turnstile) initTurnstile();
-    },800);
-  },50);
+    if(window.turnstile) initTurnstile();
+    else ensureTurnstileLoaded();
+  },100);
 }
 
 function openResetPanel(){
@@ -495,16 +480,23 @@ function openResetPanel(){
   if(resetEmail && email && email.value.trim())resetEmail.value=email.value.trim();
   if(resetEmail)resetEmail.focus();
 }
+
 function resetCaptcha(kind){
- if(!window.turnstile)return;
- if(kind==="student"){
-  studentCaptchaToken="";
-  if(studentCaptchaWidget)window.turnstile.reset(studentCaptchaWidget);
- }else{
-  staffCaptchaToken="";
-  if(staffCaptchaWidget)window.turnstile.reset(staffCaptchaWidget);
- }
+  if(!window.turnstile)return;
+
+  if(kind==="student"){
+    studentCaptchaToken="";
+    if(studentCaptchaWidget!==null){
+      try{window.turnstile.reset(studentCaptchaWidget);}catch(e){}
+    }
+  }else{
+    staffCaptchaToken="";
+    if(staffCaptchaWidget!==null){
+      try{window.turnstile.reset(staffCaptchaWidget);}catch(e){}
+    }
+  }
 }
+
 const $=id=>document.getElementById(id);
 $("loginTab").addEventListener("click",openLoginPanel);
 $("forgotPasswordButton").addEventListener("click",openResetPanel);
