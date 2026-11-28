@@ -365,13 +365,47 @@ function loadTurnstileScript(){
   if(turnstileLoading)return;
   turnstileLoading=true;
 
+  const finish=function(){
+    if(window.turnstile){
+      turnstileLoaded=true;
+      turnstileLoading=false;
+      console.log("CHELENQO: Cloudflare Turnstile API loaded.");
+      setTimeout(initTurnstile,50);
+      return true;
+    }
+    return false;
+  };
+
+  const fail=function(code){
+    turnstileLoading=false;
+    turnstileLoaded=false;
+    console.error("CHELENQO: Could not load Cloudflare Turnstile:",code);
+    showTurnstileFailure("student",code||"turnstile-script-load-failed");
+    showTurnstileFailure("staff",code||"turnstile-script-load-failed");
+  };
+
   const existing=document.querySelector('script[data-chelenqo-turnstile="1"]');
   if(existing){
+    if(finish())return;
+
     existing.addEventListener("load",function(){
-      turnstileLoaded=!!window.turnstile;
-      turnstileLoading=false;
-      if(turnstileLoaded)initTurnstile();
+      if(!finish())fail("turnstile-api-not-available");
     },{once:true});
+
+    existing.addEventListener("error",function(){
+      fail("turnstile-script-load-failed");
+    },{once:true});
+
+    // Important: the original script may already have finished loading
+    // before this listener was attached. Do not leave the CAPTCHA stuck
+    // on "loading" forever.
+    setTimeout(function(){
+      if(turnstileLoading && !window.turnstile){
+        fail("turnstile-load-timeout");
+      }else if(window.turnstile){
+        finish();
+      }
+    },8000);
     return;
   }
 
@@ -382,23 +416,22 @@ function loadTurnstileScript(){
   script.dataset.chelenqoTurnstile="1";
 
   script.onload=function(){
-    turnstileLoaded=true;
-    turnstileLoading=false;
-    console.log("CHELENQO: Cloudflare Turnstile API loaded.");
-    setTimeout(initTurnstile,50);
+    if(!finish())fail("turnstile-api-not-available");
   };
 
   script.onerror=function(){
-    turnstileLoading=false;
-    turnstileLoaded=false;
-    console.error("CHELENQO: Could not load Cloudflare Turnstile.");
-    showTurnstileFailure("student","turnstile-script-load-failed");
-    showTurnstileFailure("staff","turnstile-script-load-failed");
+    fail("turnstile-script-load-failed");
   };
 
   document.head.appendChild(script);
-}
 
+  // Never leave either CAPTCHA container showing only the loading placeholder.
+  setTimeout(function(){
+    if(turnstileLoading && !window.turnstile){
+      fail("turnstile-load-timeout");
+    }
+  },8000);
+}
 function ensureTurnstileLoaded(){
   if(window.turnstile){
     turnstileLoaded=true;
