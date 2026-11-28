@@ -26,15 +26,7 @@ footer{text-align:center;color:var(--muted);padding:20px;font-size:13px}
 .academic-wrap{overflow:auto}.academic-table{width:100%;border-collapse:collapse;min-width:1250px}.academic-table th,.academic-table td{border:1px solid var(--line);padding:8px;font-size:12px;text-align:center}.academic-table th{background:#f8fafc}.academic-table .student-name{text-align:left;white-space:nowrap}.mark-input{width:78px;padding:7px;font-size:12px}.status-pass{color:#166534;font-weight:700}.status-fail{color:#b42318;font-weight:700}.academic-controls{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin:15px 0}.academic-note{font-size:13px;color:var(--muted)}
 @media print{body{background:white}header{background:white;color:black;padding:8px}main{max-width:none;margin:0;padding:0}.no-print,#loginCard,footer{display:none!important}.card{box-shadow:none;padding:8px;margin:0}.tablewrap{overflow:visible}table{min-width:0}th,td{font-size:10px;padding:6px}}
 </style>
-<script>
-window.chelenqoTurnstileReady=false;
-window.chelenqoTurnstileReadyCallback=function(){
-  window.chelenqoTurnstileReady=true;
-  if(typeof renderLoginCaptcha==="function")renderLoginCaptcha();
-  if(typeof renderResetCaptcha==="function")renderResetCaptcha();
-};
-</script>
-<script data-chelenqo-turnstile="1" src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=chelenqoTurnstileReadyCallback" async defer></script>
+<script data-chelenqo-turnstile="1" src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 </head>
 <body>
 <header><h1>CHELENQO SECONDARY SCHOOL</h1><p>Student Roster Management</p></header>
@@ -45,8 +37,8 @@ window.chelenqoTurnstileReadyCallback=function(){
   <form id="loginForm">
     <label for="email">Administrator email</label><input id="email" type="email" autocomplete="username" required>
     <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
-    <div id="loginCaptcha" style="margin:12px 0;min-height:65px"></div>
-    <p id="loginCaptchaStatus" class="muted" style="font-size:13px;margin:4px 0 10px">Loading Cloudflare security verification...</p>
+    <div id="loginCaptcha" class="cf-turnstile" data-sitekey="0x4AAAAAAGCCoGUVEAouz5uS" data-callback="onLoginCaptchaSuccess" data-expired-callback="onLoginCaptchaExpired" data-error-callback="onLoginCaptchaError" style="margin:12px 0;min-height:65px"></div>
+    <p id="loginCaptchaStatus" class="muted" style="font-size:13px;margin:4px 0 10px">Complete the Cloudflare security verification.</p>
     <button id="loginButton" type="submit" style="width:100%;margin-top:18px">Sign in</button>
   </form>
   <p id="loginMessage" class="message" role="alert" aria-live="polite"></p>
@@ -60,8 +52,8 @@ window.chelenqoTurnstileReadyCallback=function(){
   <form id="forgotPasswordForm">
     <label for="resetEmail">Administrator email</label>
     <input id="resetEmail" type="email" autocomplete="email" required>
-    <div id="resetCaptcha" style="margin:12px 0;min-height:65px"></div>
-    <p id="resetCaptchaStatus" class="muted" style="font-size:13px;margin:4px 0 10px">Loading Cloudflare security verification...</p>
+    <div id="resetCaptcha" class="cf-turnstile" data-sitekey="0x4AAAAAAGCCoGUVEAouz5uS" data-callback="onResetCaptchaSuccess" data-expired-callback="onResetCaptchaExpired" data-error-callback="onResetCaptchaError" style="margin:12px 0;min-height:65px"></div>
+    <p id="resetCaptchaStatus" class="muted" style="font-size:13px;margin:4px 0 10px">Complete the Cloudflare security verification.</p>
   <button id="sendResetButton" type="submit" style="width:100%;margin-top:12px">Send reset email</button>
   </form>
   <p id="resetRequestMessage" class="message" role="alert" aria-live="polite"></p>
@@ -179,47 +171,8 @@ function onResetCaptchaError(){
   $("resetCaptchaStatus").textContent="Security verification could not load. Please refresh the page.";
 }
 
-function renderLoginCaptcha(){
-  if(loginCaptchaWidget!==null)return;
-  if(!window.turnstile){
-    $("loginCaptchaStatus").textContent="Loading Cloudflare security verification...";
-    return;
-  }
-  try{
-    loginCaptchaWidget=window.turnstile.render("#loginCaptcha",{
-      sitekey:TURNSTILE_SITE_KEY,
-      theme:"light",
-      callback:onLoginCaptchaSuccess,
-      "expired-callback":onLoginCaptchaExpired,
-      "error-callback":onLoginCaptchaError
-    });
-    $("loginCaptchaStatus").textContent="Complete the security verification before signing in.";
-  }catch(error){
-    console.error("Login Turnstile render error:",error);
-    $("loginCaptchaStatus").textContent="CAPTCHA failed to load. Please refresh the page.";
-  }
-}
-
-function renderResetCaptcha(){
-  if(resetCaptchaWidget!==null)return;
-  if(!window.turnstile){
-    $("resetCaptchaStatus").textContent="Loading Cloudflare security verification...";
-    return;
-  }
-  try{
-    resetCaptchaWidget=window.turnstile.render("#resetCaptcha",{
-      sitekey:TURNSTILE_SITE_KEY,
-      theme:"light",
-      callback:onResetCaptchaSuccess,
-      "expired-callback":onResetCaptchaExpired,
-      "error-callback":onResetCaptchaError
-    });
-    $("resetCaptchaStatus").textContent="Complete the security verification before requesting a reset.";
-  }catch(error){
-    console.error("Reset Turnstile render error:",error);
-    $("resetCaptchaStatus").textContent="CAPTCHA failed to load. Please refresh the page.";
-  }
-}
+function renderLoginCaptcha(){return true;}
+function renderResetCaptcha(){return true;}
 
 function resetLoginCaptcha(){
   loginCaptchaToken="";
