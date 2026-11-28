@@ -376,70 +376,74 @@ function showTurnstileFailure(kind,code){
 }
 
 function renderTurnstile(kind,el){
-  if(!el||!window.turnstile)return null;
+  if(!el || !window.turnstile) return null;
 
-  const options={
-    sitekey:TURNSTILE_SITE_KEY,
-    theme:"light",
-    size:"normal",
-    appearance:"always",
-    retry:"auto",
-    "retry-interval":8000,
-    callback:kind==="student"?onStudentCaptchaSuccess:onStaffCaptchaSuccess,
-    "expired-callback":kind==="student"?onStudentCaptchaExpired:onStaffCaptchaExpired,
-    "error-callback":function(code){
-      if(kind==="student")studentCaptchaToken="";
-      else staffCaptchaToken="";
-      showTurnstileFailure(kind,code);
+  const isStudent = kind === "student";
+  const options = {
+    sitekey: TURNSTILE_SITE_KEY,
+    theme: "light",
+    size: "normal",
+    appearance: "always",
+    callback: isStudent ? onStudentCaptchaSuccess : onStaffCaptchaSuccess,
+    "expired-callback": isStudent ? onStudentCaptchaExpired : onStaffCaptchaExpired,
+    "error-callback": function(code){
+      if(isStudent) studentCaptchaToken = "";
+      else staffCaptchaToken = "";
+      showTurnstileFailure(kind, code);
     }
   };
 
   try{
-    el.innerHTML="";
-    const selector=kind==="student"?"#studentCaptcha":"#staffCaptcha";
-    return window.turnstile.render(el,options);
+    el.innerHTML = "";
+    return window.turnstile.render(el, options);
   }catch(err){
-    console.error("Turnstile render error:",err);
-    showTurnstileFailure(kind,err.message||"render-error");
+    console.error("Turnstile render error:", err);
+    showTurnstileFailure(kind, err.message || "render-error");
     return null;
   }
 }
 
 function initTurnstile(){
-  const studentEl=$("studentCaptcha");
-  const staffEl=$("staffCaptcha");
-  const studentVisible=$("studentPanel") && !$("studentPanel").classList.contains("hidden");
-  const staffVisible=$("loginPanel") && !$("loginPanel").classList.contains("hidden");
+  const studentEl = $("studentCaptcha");
+  const staffEl = $("staffCaptcha");
+  const studentVisible = $("studentPanel") && !$("studentPanel").classList.contains("hidden");
+  const staffVisible = $("loginPanel") && !$("loginPanel").classList.contains("hidden");
 
-  if(!studentVisible && !staffVisible)return;
+  if(!studentVisible && !staffVisible) return;
 
   if(!window.turnstile){
-    const status='<div class="captcha-status">Loading Cloudflare security verification…</div>';
-    if(studentVisible && studentEl)studentEl.innerHTML=status;
-    if(staffVisible && staffEl)staffEl.innerHTML=status;
+    const status = '<div class="captcha-status">Loading Cloudflare security verification…</div>';
+    if(studentVisible && studentEl && !studentEl.querySelector("iframe")) studentEl.innerHTML = status;
+    if(staffVisible && staffEl && !staffEl.querySelector("iframe")) staffEl.innerHTML = status;
     return;
   }
 
   if(studentVisible && studentEl && !studentCaptchaWidget){
-    studentEl.innerHTML="";
-    studentCaptchaWidget=renderTurnstile("student",studentEl);
+    studentEl.innerHTML = "";
+    studentCaptchaWidget = renderTurnstile("student", studentEl);
   }
+
   if(staffVisible && staffEl && !staffCaptchaWidget){
-    staffEl.innerHTML="";
-    staffCaptchaWidget=renderTurnstile("staff",staffEl);
+    staffEl.innerHTML = "";
+    staffCaptchaWidget = renderTurnstile("staff", staffEl);
   }
 }
 
 function ensureTurnstileLoaded(){
-  if(window.turnstile){initTurnstile();return;}
   initTurnstile();
-  let attempts=0;
-  const timer=setInterval(function(){
+
+  if(window.turnstile){
+    initTurnstile();
+    return;
+  }
+
+  let attempts = 0;
+  const timer = setInterval(function(){
     attempts++;
     if(window.turnstile){
       clearInterval(timer);
       initTurnstile();
-    }else if(attempts>=30){
+    }else if(attempts >= 40){
       clearInterval(timer);
       if($("studentCaptcha") && !$("studentCaptcha").querySelector("iframe")){
         showTurnstileFailure("student","turnstile-script-not-loaded");
@@ -450,6 +454,14 @@ function ensureTurnstileLoaded(){
     }
   },500);
 }
+
+window.addEventListener("turnstileloaded", function(){
+  setTimeout(initTurnstile, 0);
+});
+
+document.addEventListener("DOMContentLoaded", function(){
+  setTimeout(ensureTurnstileLoaded, 100);
+});
 
 function openLoginPanel(){
   showPanel("loginPanel");
