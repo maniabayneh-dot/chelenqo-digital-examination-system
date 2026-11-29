@@ -32,9 +32,18 @@ textarea{min-height:190px;font-family:monospace;font-size:14px}.grid{display:gri
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+window.__CHELENQO_TURNSTILE_SCRIPT_ERROR=false;
+window.addEventListener("error",function(e){
+  if(e && e.target && e.target.src && e.target.src.indexOf("challenges.cloudflare.com/turnstile")!==-1){
+    window.__CHELENQO_TURNSTILE_SCRIPT_ERROR=true;
+    console.error("CHELENQO: Cloudflare Turnstile script failed to load.",e.message||"script-error");
+  }
+},true);
+</script>
 <link rel="preconnect" href="https://challenges.cloudflare.com">
 <!-- Cloudflare Turnstile: one official API loader shared by student and staff login. -->
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&v=20261129" defer></script>
 </head>
 <body>
 <script>
@@ -434,8 +443,13 @@ function renderCaptcha(kind){
 }
 
 function waitForTurnstile(kind,attempt=0){
-  if(window.turnstile){
+  if(window.turnstile && typeof window.turnstile.render==="function"){
     renderCaptcha(kind);
+    return;
+  }
+
+  if(window.__CHELENQO_TURNSTILE_SCRIPT_ERROR){
+    showTurnstileFailure(kind,"Cloudflare Turnstile script could not load");
     return;
   }
 
