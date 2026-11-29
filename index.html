@@ -34,7 +34,7 @@ textarea{min-height:190px;font-family:monospace;font-size:14px}.grid{display:gri
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <link rel="preconnect" href="https://challenges.cloudflare.com">
 <!-- Cloudflare Turnstile: one official API loader shared by student and staff login. -->
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 </head>
 <body>
 <script>
@@ -455,12 +455,18 @@ function waitForTurnstile(kind,attempt=0){
 
 
 function initTurnstile(){
-  if(window.turnstile){
+  if(window.turnstile && typeof window.turnstile.render==="function"){
+    var studentPanel=document.getElementById("studentPanel");
     var loginPanel=document.getElementById("loginPanel");
+    if(studentPanel && !studentPanel.classList.contains("hidden")){
+      renderCaptcha("student");
+    }
     if(loginPanel && !loginPanel.classList.contains("hidden")){
       renderCaptcha("staff");
     }
+    return true;
   }
+  return false;
 }
 
 function showTurnstileFailure(kind,code){
@@ -556,17 +562,20 @@ function resetCaptcha(kind){
 
 window.addEventListener("load",function(){
   console.log("CHELENQO: page loaded; starting explicit Turnstile rendering.");
-
-  // The student panel is visible on the initial page, so its widget
-  // must be explicitly rendered here. The previous code only rendered
-  // the staff widget and relied on implicit rendering while the loader
-  // was configured for explicit mode.
   waitForTurnstile("student");
 
   var loginPanel=document.getElementById("loginPanel");
   if(loginPanel && !loginPanel.classList.contains("hidden")){
     waitForTurnstile("staff");
   }
+});
+
+window.addEventListener("pageshow",function(){
+  setTimeout(function(){
+    if(!initTurnstile()){
+      waitForTurnstile("student");
+    }
+  },250);
 });
 
 function openLoginPanel(){
