@@ -34,25 +34,7 @@ textarea{min-height:190px;font-family:monospace;font-size:14px}.grid{display:gri
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <link rel="preconnect" href="https://challenges.cloudflare.com">
 <!-- Cloudflare Turnstile: one official API loader shared by student and staff login. -->
-<script>
-window.onTurnstileLoad = function () {
-  console.log("CHELENQO: Cloudflare Turnstile API loaded.");
-  if (typeof window.turnstile === "undefined") {
-    console.error("CHELENQO: Turnstile API is unavailable.");
-    return;
-  }
-  setTimeout(function () {
-    renderCaptcha("student");
-  }, 100);
-  var loginPanel = document.getElementById("loginPanel");
-  if (loginPanel && !loginPanel.classList.contains("hidden")) {
-    setTimeout(function () {
-      renderCaptcha("staff");
-    }, 100);
-  }
-};
-</script>
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" defer></script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 </head>
 <body>
 <script>
@@ -576,8 +558,13 @@ function resetCaptcha(kind){
   }
 }
 
-window.addEventListener("DOMContentLoaded",function(){
+window.addEventListener("load",function(){
+  console.log("CHELENQO: page loaded; starting Turnstile.");
   waitForTurnstile("student");
+  var loginPanel=document.getElementById("loginPanel");
+  if(loginPanel && !loginPanel.classList.contains("hidden")){
+    waitForTurnstile("staff");
+  }
 });
 
 function openLoginPanel(){
