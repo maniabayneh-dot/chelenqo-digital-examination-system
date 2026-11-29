@@ -43,7 +43,7 @@ window.addEventListener("error",function(e){
 </script>
 <link rel="preconnect" href="https://challenges.cloudflare.com">
 <!-- Cloudflare Turnstile: one official API loader shared by student and staff login. -->
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer onload="window.__CHELENQO_TURNSTILE_LOADED=true" onerror="window.__CHELENQO_TURNSTILE_SCRIPT_ERROR=true"></script>
 </head>
 <body>
 <script>
@@ -418,7 +418,12 @@ function waitForTurnstile(kind,attempt=0){
     return;
   }
   if(attempt>=40){
-    showTurnstileFailure(kind,window.__CHELENQO_TURNSTILE_SCRIPT_ERROR ? "Cloudflare Turnstile script failed to load" : "Turnstile API did not become available");
+    const reason=window.__CHELENQO_TURNSTILE_SCRIPT_ERROR
+      ? "Cloudflare Turnstile script failed to load"
+      : (window.__CHELENQO_TURNSTILE_LOADED
+        ? "Turnstile loaded but the widget API did not become available"
+        : "Turnstile script did not load");
+    showTurnstileFailure(kind,reason);
     return;
   }
   setTimeout(function(){waitForTurnstile(kind,attempt+1);},250);
