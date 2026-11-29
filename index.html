@@ -512,10 +512,7 @@ window.addEventListener("pageshow",function(){
 });
 
 function openLoginPanel(){
-  showPanel("loginPanel");
-  const email=document.getElementById("loginEmail");
-  if(email)setTimeout(function(){email.focus();},50);
-  setTimeout(function(){waitForTurnstile("staff");},100);
+  window.location.href="./admin.html";
 }
 
 function openResetPanel(){
