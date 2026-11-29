@@ -130,7 +130,7 @@ textarea{min-height:190px;font-family:monospace;font-size:14px}.grid{display:gri
 <input id="loginEmail" type="email" required autocomplete="username" placeholder="teacher@example.com">
 <label for="loginPassword">Password</label>
 <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Enter your password">
-<div id="staffCaptcha" class="captcha-box" aria-label="Staff CAPTCHA verification"></div>
+<div id="staffCaptcha" class="captcha-box" aria-label="Staff CAPTCHA verification" role="group"></div>
 <div>
 <button id="forgotPasswordButton" type="button" class="secondary">Forgot password?</button>
 </div>
@@ -529,7 +529,7 @@ function showTurnstileFailure(kind,code){
 
   message(
     messageId,
-    "Cloudflare security verification could not start. Check that the Turnstile site key allows maniabayneh-dot.github.io.",
+    "Cloudflare security verification could not start. Check that the Turnstile site key allows maniabayneh-dot.github.io, then tap Retry security check.",
     "error"
   );
 }
@@ -570,19 +570,19 @@ window.addEventListener("load",function(){
 });
 
 function openLoginPanel(){
+  // Always keep the staff form as the active panel.
   showPanel("loginPanel");
 
   const email=document.getElementById("loginEmail");
-
   if(email){
-    setTimeout(function(){
-      email.focus();
-    },50);
+    setTimeout(function(){ email.focus(); },50);
   }
 
+  // Render only after the panel is visible; this prevents Turnstile
+  // from being created inside a display:none container.
   setTimeout(function(){
     waitForTurnstile("staff");
-  },100);
+  },250);
 }
 
 function openResetPanel(){
@@ -913,33 +913,59 @@ $("studentLogoutButton").addEventListener("click",async()=>{
 });
 
 $("loginForm").addEventListener("submit",async e=>{
- e.preventDefault();$("loginButton").disabled=true;
+ e.preventDefault();
+ $("loginButton").disabled=true;
+
  try{
+  // Keep the administrator/teacher form visible throughout authentication.
+  showPanel("loginPanel");
+
   if(!staffCaptchaToken){
-   initTurnstile();
-   throw Error("Complete the Cloudflare security verification before staff sign-in. If the verification box is missing or shows an error, the Turnstile sitekey/domain configuration must be fixed.");
+   waitForTurnstile("staff");
+   throw Error("Complete the Cloudflare security verification before staff sign-in. If the verification box is not visible, tap Retry security check or refresh the page.");
   }
+
+  const email=$("loginEmail").value.trim();
+  const password=$("loginPassword").value;
   const {error}=await db.auth.signInWithPassword({
-   email:$("loginEmail").value.trim(),
-   password:$("loginPassword").value,
+   email,
+   password,
    options:{captchaToken:staffCaptchaToken}
   });
+
   resetCaptcha("staff");
+
   if(error){
    const code=String(error.code||"");
    const msg=String(error.message||"");
    if(code.includes("captcha")||msg.toLowerCase().includes("captcha")||msg.toLowerCase().includes("turnstile")){
-    throw Error("Cloudflare verification was rejected. Refresh the page and complete the verification again. If it keeps failing, the Turnstile sitekey must be configured for maniabayneh-dot.github.io in Cloudflare.");
+    throw Error("Cloudflare verification was rejected. Refresh the page and complete the verification again.");
    }
    throw error;
   }
-  if(!await refreshAdmin()){await db.auth.signOut();throw Error("This account is not an authorized CHELENQO teacher or administrator.");}
+
+  // Verify the authenticated user's CHELENQO staff profile before opening
+  // the dashboard. Do not redirect to the student login on failure.
+  const allowed=await refreshAdmin();
+  if(!allowed){
+   await db.auth.signOut();
+   setAdmin(false);
+   showPanel("loginPanel");
+   throw Error("The email/password is valid, but this account is not registered as an authorized CHELENQO teacher or administrator.");
+  }
+
   $("loginForm").reset();
   await loadSubjects();
   await renderExamList();
   showPanel("teacherPanel");
- }catch(err){message("loginMessage",err.message||"Sign-in failed.");}
- finally{$("loginButton").disabled=false;}
+  message("loginMessage","Administrator sign-in successful.","success");
+
+ }catch(err){
+  showPanel("loginPanel");
+  message("loginMessage",err.message||"Staff sign-in failed.");
+ }finally{
+  $("loginButton").disabled=false;
+ }
 });
 async function loadSubjects(){
  if(currentRole==="admin"){
@@ -1483,4 +1509,3 @@ $("printResultsButton").addEventListener("click",async()=>{
   message("resultsMessage",roster.length+" student roster row(s) exported to Excel.","success");
  }catch(err){message("resultsMessage",err.message||"Could not export roster.");}
 });
-
