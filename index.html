@@ -34,7 +34,7 @@ textarea{min-height:190px;font-family:monospace;font-size:14px}.grid{display:gri
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <link rel="preconnect" href="https://challenges.cloudflare.com">
 <!-- Cloudflare Turnstile: one official API loader shared by student and staff login. -->
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer></script>
 </head>
 <body>
 <script>
@@ -74,7 +74,7 @@ textarea{min-height:190px;font-family:monospace;font-size:14px}.grid{display:gri
 <input id="studentIdInput" maxlength="40" required autocomplete="username" autocapitalize="characters" placeholder="CHS-09-0001">
 <label for="studentPasswordInput">Password</label>
 <input id="studentPasswordInput" type="password" required autocomplete="current-password">
-<div id="studentCaptcha" class="captcha-box cf-turnstile" data-sitekey="0x4AAAAAAGCCoGUVEAouz5uS" data-callback="onStudentCaptchaSuccess" data-expired-callback="onStudentCaptchaExpired" data-error-callback="onStudentCaptchaError" aria-label="Student CAPTCHA verification"></div>
+<div id="studentCaptcha" class="captcha-box" aria-label="Student CAPTCHA verification"></div>
 <button id="studentLoginButton" class="primary">Student sign in</button>
 <p id="studentLoginMessage" role="alert"></p>
 </form>
@@ -130,7 +130,7 @@ textarea{min-height:190px;font-family:monospace;font-size:14px}.grid{display:gri
 <input id="loginEmail" type="email" required autocomplete="username" placeholder="teacher@example.com">
 <label for="loginPassword">Password</label>
 <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Enter your password">
-<div id="staffCaptcha" class="captcha-box cf-turnstile" data-sitekey="0x4AAAAAAGCCoGUVEAouz5uS" data-callback="onStaffCaptchaSuccess" data-expired-callback="onStaffCaptchaExpired" data-error-callback="onStaffCaptchaError" aria-label="Staff CAPTCHA verification"></div>
+<div id="staffCaptcha" class="captcha-box" aria-label="Staff CAPTCHA verification"></div>
 <div>
 <button id="forgotPasswordButton" type="button" class="secondary">Forgot password?</button>
 </div>
@@ -359,79 +359,77 @@ function onStaffCaptchaError(code){
 }
 
 function renderCaptcha(kind){
-  const container = document.getElementById(
-    kind === "student" ? "studentCaptcha" : "staffCaptcha"
+  const container=document.getElementById(
+    kind==="student" ? "studentCaptcha" : "staffCaptcha"
   );
-  const panel = document.getElementById(
-    kind === "student" ? "studentPanel" : "loginPanel"
+  const panel=document.getElementById(
+    kind==="student" ? "studentPanel" : "loginPanel"
   );
 
-  if (!container || !panel || panel.classList.contains("hidden")) {
-    return;
-  }
+  if(!container || !panel || panel.classList.contains("hidden"))return;
 
-  if (
-    typeof window.turnstile === "undefined" ||
-    typeof window.turnstile.render !== "function"
-  ) {
+  if(!window.turnstile || typeof window.turnstile.render!=="function"){
     console.warn("CHELENQO: Turnstile API is not ready yet.");
     return;
   }
 
-  if (
-    (kind === "student" && studentCaptchaWidget !== null) ||
-    (kind === "staff" && staffCaptchaWidget !== null)
-  ) {
-    return;
-  }
+  const existingWidget =
+    kind==="student" ? studentCaptchaWidget : staffCaptchaWidget;
 
-  container.innerHTML = "";
+  if(existingWidget!==null)return;
 
-  try {
-    const selector = "#" + (
-      kind === "student" ? "studentCaptcha" : "staffCaptcha"
-    );
+  container.innerHTML="";
 
-    const widget = window.turnstile.render(selector, {
-      sitekey: TURNSTILE_SITE_KEY,
-      theme: "light",
-      size: "normal",
-      appearance: "always",
-      callback: function(token) {
-        if (kind === "student") {
+  try{
+    const widget=window.turnstile.render(container,{
+      sitekey:TURNSTILE_SITE_KEY,
+      theme:"light",
+      size:"normal",
+      appearance:"always",
+      execution:"render",
+      callback:function(token){
+        if(kind==="student"){
           onStudentCaptchaSuccess(token);
-        } else {
+        }else{
           onStaffCaptchaSuccess(token);
         }
       },
-      "expired-callback": function() {
-        if (kind === "student") {
+      "expired-callback":function(){
+        if(kind==="student"){
           onStudentCaptchaExpired();
-        } else {
+        }else{
           onStaffCaptchaExpired();
         }
       },
-      "error-callback": function(errorCode) {
-        if (kind === "student") {
+      "error-callback":function(errorCode){
+        if(kind==="student"){
           onStudentCaptchaError(errorCode);
-        } else {
+        }else{
           onStaffCaptchaError(errorCode);
         }
+      },
+      "timeout-callback":function(){
+        if(kind==="student"){
+          studentCaptchaToken="";
+        }else{
+          staffCaptchaToken="";
+        }
+        console.warn("CHELENQO: Turnstile verification timed out:",kind);
       }
     });
 
-    if (kind === "student") {
-      studentCaptchaWidget = widget;
-      studentCaptchaToken = "";
-    } else {
-      staffCaptchaWidget = widget;
-      staffCaptchaToken = "";
+    if(kind==="student"){
+      studentCaptchaWidget=widget;
+      studentCaptchaToken="";
+    }else{
+      staffCaptchaWidget=widget;
+      staffCaptchaToken="";
     }
 
-    console.log("CHELENQO: Turnstile rendered successfully:", kind);
-  } catch (error) {
-    console.error("CHELENQO: Turnstile rendering failed:", error);
-    showTurnstileFailure(kind, error.message || "render-error");
+    console.log("CHELENQO: Turnstile rendered successfully:",kind);
+  }catch(error){
+    console.error("CHELENQO: Turnstile rendering failed:",error);
+    showTurnstileFailure(kind,error.message||"render-error");
   }
 }
 
@@ -541,23 +539,30 @@ function resetCaptcha(kind){
 
   if(kind==="student"){
     studentCaptchaToken="";
-    try{
-      window.turnstile.reset();
-    }catch(e){}
+    if(studentCaptchaWidget!==null){
+      try{
+        window.turnstile.reset(studentCaptchaWidget);
+      }catch(e){}
+    }
   }else{
     staffCaptchaToken="";
     if(staffCaptchaWidget!==null){
       try{
-        window.turnstile.reset(
-          staffCaptchaWidget
-        );
+        window.turnstile.reset(staffCaptchaWidget);
       }catch(e){}
     }
   }
 }
 
 window.addEventListener("load",function(){
-  console.log("CHELENQO: page loaded; Turnstile auto-render enabled.");
+  console.log("CHELENQO: page loaded; starting explicit Turnstile rendering.");
+
+  // The student panel is visible on the initial page, so its widget
+  // must be explicitly rendered here. The previous code only rendered
+  // the staff widget and relied on implicit rendering while the loader
+  // was configured for explicit mode.
+  waitForTurnstile("student");
+
   var loginPanel=document.getElementById("loginPanel");
   if(loginPanel && !loginPanel.classList.contains("hidden")){
     waitForTurnstile("staff");
