@@ -43,7 +43,7 @@ window.addEventListener("error",function(e){
 </script>
 <link rel="preconnect" href="https://challenges.cloudflare.com">
 <!-- Cloudflare Turnstile: one official API loader shared by student and staff login. -->
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&v=20261129" defer></script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&v=20261129" onload="window.__CHELENQO_TURNSTILE_LOADED=true; if(window.initTurnstile) window.initTurnstile();" onerror="window.__CHELENQO_TURNSTILE_SCRIPT_ERROR=true; if(window.showTurnstileFailure) window.showTurnstileFailure(&quot;student&quot;,&quot;Cloudflare Turnstile script failed to load&quot;);" defer></script>
 </head>
 <body>
 <script>
