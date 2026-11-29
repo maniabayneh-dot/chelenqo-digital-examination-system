@@ -249,19 +249,19 @@ textarea{min-height:190px;font-family:monospace;font-size:14px}.grid{display:gri
 const SUPABASE_URL="https://yqwbdpsbtugunmtbvito.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_fV-728OBBlzFUn3QVu3oDA_K7rQBzCw";
 const REQUIRED_SCHOOL_ID="CHELENQO";
-const TURNSTILE_SITE_KEY="0x4AAAAAAGBRdu8NmYgzAWNN";
+const TURNSTILE_SITE_KEY="0x4AAAAAAGCCoGUVEAouz5uS";
 let studentCaptchaWidget=null,staffCaptchaWidget=null,resetCaptchaWidget=null;
 let studentCaptchaToken="",staffCaptchaToken="",resetCaptchaToken="";
 function initTurnstile(){
  if(!window.turnstile){setTimeout(initTurnstile,250);return;}
  if(!$("studentPanel").classList.contains("hidden")&&studentCaptchaWidget===null){
-  studentCaptchaWidget=window.turnstile.render("#studentCaptcha",{sitekey:TURNSTILE_SITE_KEY,callback:t=>studentCaptchaToken=t,"expired-callback":()=>studentCaptchaToken="","error-callback":()=>studentCaptchaToken=""});
+  studentCaptchaWidget=window.turnstile.render("#studentCaptcha",{sitekey:TURNSTILE_SITE_KEY,callback:t=>studentCaptchaToken=t,"expired-callback":()=>studentCaptchaToken="","error-callback":code=>{studentCaptchaToken="";message("studentLoginMessage","Cloudflare security verification failed ("+String(code||"unknown")+"). Please retry.","error");}});
  }
  if(!$("loginPanel").classList.contains("hidden")&&staffCaptchaWidget===null){
-  staffCaptchaWidget=window.turnstile.render("#staffCaptcha",{sitekey:TURNSTILE_SITE_KEY,callback:t=>staffCaptchaToken=t,"expired-callback":()=>staffCaptchaToken="","error-callback":()=>staffCaptchaToken=""});
+  staffCaptchaWidget=window.turnstile.render("#staffCaptcha",{sitekey:TURNSTILE_SITE_KEY,callback:t=>staffCaptchaToken=t,"expired-callback":()=>staffCaptchaToken="","error-callback":code=>{staffCaptchaToken="";message("loginMessage","Cloudflare security verification failed ("+String(code||"unknown")+"). Please retry.","error");}});
  }
  if(!$("forgotPasswordPanel").classList.contains("hidden")&&resetCaptchaWidget===null){
-  resetCaptchaWidget=window.turnstile.render("#resetCaptcha",{sitekey:TURNSTILE_SITE_KEY,callback:t=>resetCaptchaToken=t,"expired-callback":()=>resetCaptchaToken="","error-callback":()=>resetCaptchaToken=""});
+  resetCaptchaWidget=window.turnstile.render("#resetCaptcha",{sitekey:TURNSTILE_SITE_KEY,callback:t=>resetCaptchaToken=t,"expired-callback":()=>resetCaptchaToken="","error-callback":code=>{resetCaptchaToken="";message("resetPasswordMessage","Cloudflare security verification failed ("+String(code||"unknown")+"). Please retry.","error");}});
  }
 }
 function resetCaptcha(kind){
