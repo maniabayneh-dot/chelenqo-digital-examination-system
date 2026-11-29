@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#08675d">
-<title>CHELENQO Student Roster</title>
+<title>CHELENQO Administrator Dashboard</title>
 <style>
 :root{--green:#08675d;--dark:#07564e;--bg:#f1f5f9;--ink:#172033;--muted:#64748b;--line:#dbe2ea;--red:#b42318}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Arial,sans-serif}
@@ -25,7 +25,11 @@ footer{text-align:center;color:var(--muted);padding:20px;font-size:13px}
 @media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.filters,.academic-controls{grid-template-columns:1fr}}
 @media print{body{background:#fff}header{background:#fff;color:#000;padding:8px}main{max-width:none;margin:0;padding:0}.no-print,#loginCard,footer{display:none!important}.card{box-shadow:none;padding:8px;margin:0}.tablewrap{overflow:visible}table{min-width:0}input{border:0} }
 </style>
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
+<script
+  src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
+  async defer
+  onerror="window.chelenqoTurnstileLoadError=true">
+</script>
 </head>
 <body>
 <header><h1>CHELENQO SECONDARY SCHOOL</h1><p>Student Roster Management</p></header>
@@ -368,12 +372,39 @@ $("academicCsvButton").addEventListener("click",()=>{
 });
 
 function bootTurnstile(){
-  if(window.turnstile){renderLoginCaptcha();return}
-  setTimeout(bootTurnstile,300);
+  const status=$("loginCaptchaStatus");
+  let attempts=0;
+
+  function check(){
+    attempts++;
+
+    if(window.turnstile && typeof window.turnstile.render==="function"){
+      status.textContent="Cloudflare security verification ready.";
+      renderLoginCaptcha();
+      return;
+    }
+
+    if(attempts===1){
+      status.textContent="Connecting to Cloudflare security verification...";
+    }
+
+    if(attempts>=40){
+      status.textContent="Cloudflare verification did not load. Check that challenges.cloudflare.com is allowed, then refresh this page.";
+      return;
+    }
+
+    setTimeout(check,250);
+  }
+
+  check();
 }
 (async()=>{
   if(window.location.hash.includes("type=recovery")){showRecoveryCard();return}
-  bootTurnstile();
+  if(window.chelenqoTurnstileLoadError){
+    $("loginCaptchaStatus").textContent="Cloudflare verification could not be downloaded. Check your internet connection or allow challenges.cloudflare.com.";
+  } else {
+    bootTurnstile();
+  }
   const {data}=await client.auth.getSession();
   if(data.session?.user){try{await verifyAndShow(data.session.user)}catch(e){showLogin(e.message)}}
 })();
