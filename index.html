@@ -384,6 +384,8 @@ function renderCaptcha(kind){
       size:"normal",
       appearance:"always",
       execution:"render",
+      retry:"auto",
+      "retry-interval":8000,
       callback:function(token){
         if(kind==="student") onStudentCaptchaSuccess(token);
         else onStaffCaptchaSuccess(token);
@@ -415,7 +417,7 @@ function waitForTurnstile(kind,attempt=0){
     renderCaptcha(kind);
     return;
   }
-  if(attempt>=80){
+  if(attempt>=40){
     showTurnstileFailure(kind,window.__CHELENQO_TURNSTILE_SCRIPT_ERROR ? "Cloudflare Turnstile script failed to load" : "Turnstile API did not become available");
     return;
   }
