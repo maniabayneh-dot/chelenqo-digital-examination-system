@@ -8,13 +8,11 @@
 <style>
 :root{--green:#08675d;--dark:#07564e;--bg:#f1f5f9;--ink:#172033;--muted:#64748b;--line:#dbe2ea;--red:#b42318}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Arial,sans-serif}
-header{background:var(--green);color:white;padding:20px 16px;text-align:center}header h1{font-size:clamp(21px,4vw,30px);margin:0 0 7px}header p{margin:0}
-main{max-width:1100px;margin:24px auto;padding:0 14px}.card{background:white;border-radius:14px;padding:22px;box-shadow:0 4px 18px #0f172a12;margin-bottom:18px}
+header{background:var(--green);color:#fff;padding:20px 16px;text-align:center}header h1{font-size:clamp(21px,4vw,30px);margin:0 0 7px}header p{margin:0}
+main{max-width:1100px;margin:24px auto;padding:0 14px}.card{background:#fff;border-radius:14px;padding:22px;box-shadow:0 4px 18px #0f172a12;margin-bottom:18px}
 h2{margin:0 0 10px;font-size:24px}.muted{color:var(--muted)}label{display:block;font-weight:600;margin:14px 0 6px}
-input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;background:white}
-.password-link{display:inline-block;margin-top:10px;color:var(--green);text-decoration:underline;cursor:pointer;font-weight:600}
-.success{color:#166534;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px;line-height:1.5}
-button,.linkbtn{display:inline-block;border:0;border-radius:8px;padding:12px 16px;background:var(--green);color:white;font-weight:600;font-size:15px;cursor:pointer;text-decoration:none}
+input,select{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;background:#fff}
+button,.linkbtn{display:inline-block;border:0;border-radius:8px;padding:12px 16px;background:var(--green);color:#fff;font-weight:600;font-size:15px;cursor:pointer;text-decoration:none}
 button:hover,.linkbtn:hover{background:var(--dark)}button:disabled{opacity:.6;cursor:wait}.secondary{background:#475569}.danger{background:#b42318}
 .actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 .stats{background:#f0fdfa;border:1px solid #ccfbf1;border-radius:10px;padding:14px}.stats strong{display:block;font-size:25px}.stats span{font-size:13px;color:var(--muted)}
@@ -22,675 +20,362 @@ button:hover,.linkbtn:hover{background:var(--dark)}button:disabled{opacity:.6;cu
 .tablewrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:680px}th,td{text-align:left;padding:11px 10px;border-bottom:1px solid var(--line);font-size:14px}th{background:#f8fafc;position:sticky;top:0}
 .message{min-height:22px;color:var(--red);margin:12px 0}.hidden{display:none!important}.topline{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 footer{text-align:center;color:var(--muted);padding:20px;font-size:13px}
-@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.filters{grid-template-columns:1fr}}
+.success{color:#166534;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:12px;line-height:1.5}
 .academic-wrap{overflow:auto}.academic-table{width:100%;border-collapse:collapse;min-width:1250px}.academic-table th,.academic-table td{border:1px solid var(--line);padding:8px;font-size:12px;text-align:center}.academic-table th{background:#f8fafc}.academic-table .student-name{text-align:left;white-space:nowrap}.mark-input{width:78px;padding:7px;font-size:12px}.status-pass{color:#166534;font-weight:700}.status-fail{color:#b42318;font-weight:700}.academic-controls{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin:15px 0}.academic-note{font-size:13px;color:var(--muted)}
-@media print{body{background:white}header{background:white;color:black;padding:8px}main{max-width:none;margin:0;padding:0}.no-print,#loginCard,footer{display:none!important}.card{box-shadow:none;padding:8px;margin:0}.tablewrap{overflow:visible}table{min-width:0}th,td{font-size:10px;padding:6px}}
+@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.filters,.academic-controls{grid-template-columns:1fr}}
+@media print{body{background:#fff}header{background:#fff;color:#000;padding:8px}main{max-width:none;margin:0;padding:0}.no-print,#loginCard,footer{display:none!important}.card{box-shadow:none;padding:8px;margin:0}.tablewrap{overflow:visible}table{min-width:0}input{border:0} }
 </style>
-<script data-chelenqo-turnstile="1" src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 </head>
 <body>
 <header><h1>CHELENQO SECONDARY SCHOOL</h1><p>Student Roster Management</p></header>
 <main>
 <section id="loginCard" class="card">
-  <h2>Administrator Sign In</h2>
-  <p class="muted">Sign in with your existing CHELENQO administrator email and password.</p>
-  <form id="loginForm">
-    <label for="email">Administrator email</label><input id="email" type="email" autocomplete="username" required>
-    <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
-    <div id="loginCaptcha" class="cf-turnstile" data-sitekey="0x4AAAAAAGCCoGUVEAouz5uS" data-callback="onLoginCaptchaSuccess" data-expired-callback="onLoginCaptchaExpired" data-error-callback="onLoginCaptchaError" style="margin:12px 0;min-height:65px"></div>
-    <p id="loginCaptchaStatus" class="muted" style="font-size:13px;margin:4px 0 10px">Complete the Cloudflare security verification.</p>
-    <button id="loginButton" type="submit" style="width:100%;margin-top:18px">Sign in</button>
-  </form>
-  <p id="loginMessage" class="message" role="alert" aria-live="polite"></p>
-  <a id="forgotPasswordLink" href="#" class="muted" style="display:inline-block;margin-top:8px;text-decoration:underline">Forgot password?</a>
-  <a href="index.html" class="muted">Return to student login</a>
+<h2>Administrator Sign In</h2>
+<p class="muted">Sign in with your existing CHELENQO administrator email and password.</p>
+<form id="loginForm">
+<label for="email">Administrator email</label><input id="email" type="email" autocomplete="username" required>
+<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+<div id="loginCaptcha" style="margin:12px 0;min-height:65px"></div>
+<p id="loginCaptchaStatus" class="muted" style="font-size:13px;margin:4px 0 10px">Loading Cloudflare security verification...</p>
+<button id="loginButton" type="submit" style="width:100%;margin-top:18px">Sign in</button>
+</form>
+<p id="loginMessage" class="message" role="alert" aria-live="polite"></p>
+<a id="forgotPasswordLink" href="#" class="muted" style="display:inline-block;margin-top:8px;text-decoration:underline">Forgot password?</a>
+<br><a href="index.html" class="muted">Return to student login</a>
 </section>
 
 <section id="resetCard" class="card hidden">
-  <h2>Reset Administrator Password</h2>
-  <p class="muted">Enter your administrator email. We will send a password-reset link to that email address.</p>
-  <form id="forgotPasswordForm">
-    <label for="resetEmail">Administrator email</label>
-    <input id="resetEmail" type="email" autocomplete="email" required>
-    <div id="resetCaptcha" class="cf-turnstile" data-sitekey="0x4AAAAAAGCCoGUVEAouz5uS" data-callback="onResetCaptchaSuccess" data-expired-callback="onResetCaptchaExpired" data-error-callback="onResetCaptchaError" style="margin:12px 0;min-height:65px"></div>
-    <p id="resetCaptchaStatus" class="muted" style="font-size:13px;margin:4px 0 10px">Complete the Cloudflare security verification.</p>
-  <button id="sendResetButton" type="submit" style="width:100%;margin-top:12px">Send reset email</button>
-  </form>
-  <p id="resetRequestMessage" class="message" role="alert" aria-live="polite"></p>
-  <a id="backToLoginLink" href="#" class="muted">Back to administrator sign in</a>
+<h2>Reset Administrator Password</h2>
+<p class="muted">Enter your administrator email. We will send a password-reset link to that email address.</p>
+<form id="forgotPasswordForm">
+<label for="resetEmail">Administrator email</label><input id="resetEmail" type="email" autocomplete="email" required>
+<div id="resetCaptcha" style="margin:12px 0;min-height:65px"></div>
+<p id="resetCaptchaStatus" class="muted" style="font-size:13px;margin:4px 0 10px">Loading Cloudflare security verification...</p>
+<button id="sendResetButton" type="submit" style="width:100%;margin-top:12px">Send reset email</button>
+</form>
+<p id="resetRequestMessage" class="message" role="alert" aria-live="polite"></p>
+<a id="backToLoginLink" href="#" class="muted">Back to administrator sign in</a>
 </section>
 
 <section id="recoveryCard" class="card hidden">
-  <h2>Set New Administrator Password</h2>
-  <p class="muted">Choose a new password for your CHELENQO administrator account.</p>
-  <form id="recoveryForm">
-    <label for="newAdminPassword">New password</label>
-    <input id="newAdminPassword" type="password" minlength="8" autocomplete="new-password" required>
-    <label for="confirmAdminPassword">Confirm new password</label>
-    <input id="confirmAdminPassword" type="password" minlength="8" autocomplete="new-password" required>
-    <button id="updatePasswordButton" type="submit" style="width:100%;margin-top:12px">Update password</button>
-  </form>
-  <p id="recoveryMessage" class="message" role="alert" aria-live="polite"></p>
+<h2>Set New Administrator Password</h2>
+<p class="muted">Choose a new password for your CHELENQO administrator account.</p>
+<form id="recoveryForm">
+<label for="newAdminPassword">New password</label><input id="newAdminPassword" type="password" minlength="8" autocomplete="new-password" required>
+<label for="confirmAdminPassword">Confirm new password</label><input id="confirmAdminPassword" type="password" minlength="8" autocomplete="new-password" required>
+<button id="updatePasswordButton" type="submit" style="width:100%;margin-top:12px">Update password</button>
+</form>
+<p id="recoveryMessage" class="message" role="alert" aria-live="polite"></p>
 </section>
 
 <section id="rosterCard" class="hidden">
-  <div class="card no-print">
-    <div class="topline"><div><h2>Student Roster</h2><p id="adminName" class="muted"></p></div>
-      <div class="actions"><button id="refreshButton" type="button">Refresh</button><button id="printButton" type="button" class="secondary">Print roster</button><button id="csvButton" type="button" class="secondary">Export CSV</button><button id="resetPasswordButton" type="button">Reset student password</button><button id="signOutButton" type="button" class="danger">Sign out</button></div>
-    </div>
-    <div class="grid">
-      <div class="stats"><strong id="totalCount">0</strong><span>Total students</span></div>
-      <div class="stats"><strong id="grade9Count">0</strong><span>Grade 9</span></div>
-      <div class="stats"><strong id="grade10Count">0</strong><span>Grade 10</span></div>
-      <div class="stats"><strong id="grade11Count">0</strong><span>Grade 11</span></div>
-    </div>
-    <p class="muted" style="margin-bottom:0">Grade 12 students: <strong id="grade12Count">0</strong></p>
-    <div class="filters">
-      <div><label for="searchInput">Search name or student ID</label><input id="searchInput" type="search" placeholder="Type a name or ID"></div>
-      <div><label for="gradeFilter">Grade</label><select id="gradeFilter"><option value="">All grades</option><option>9</option><option>10</option><option>11</option><option>12</option></select></div>
-      <div><label for="sectionFilter">Section</label><select id="sectionFilter"><option value="">All sections</option></select></div>
-    </div>
-    <p id="statusMessage" class="muted" aria-live="polite">Loading roster...</p><div id="resetPasswordCard" class="card hidden" style="margin-top:18px"><h2>Reset Student Password</h2><p class="muted">Enter the student ID. The system will generate a new temporary password. The existing password cannot be displayed.</p><label for="resetStudentId">Student ID</label><input id="resetStudentId" maxlength="40" placeholder="CHS-12-0023" autocapitalize="characters"><button id="confirmResetPasswordButton" type="button">Generate temporary password</button><p id="resetPasswordMessage" class="message" role="alert" aria-live="polite"></p><div id="temporaryPasswordResult" class="hidden" style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:14px;margin-top:12px"><strong>Temporary password</strong><p id="temporaryPasswordText" style="font-size:20px;letter-spacing:1px"></p><p id="temporaryPasswordStudent" class="muted"></p><button id="copyTemporaryPasswordButton" type="button">Copy temporary password</button><p class="muted">Give this password privately to the student. It will be shown only on this screen until you close or refresh the page.</p></div></div>
-  </div>
-  <div class="card">
-    <div class="topline"><h2>Registered Students</h2><span id="visibleCount" class="muted"></span></div>
-    <div class="tablewrap"><table>
-      <thead><tr><th>No.</th><th>Student ID</th><th>Full name</th><th>Grade</th><th>Section</th><th>Stream</th></tr></thead>
-      <tbody id="rosterBody"><tr><td colspan="6">Loading...</td></tr></tbody>
-    </table></div>
-  </div>
+<div class="card no-print">
+<div class="topline"><div><h2>Student Roster</h2><p id="adminName" class="muted"></p></div>
+<div class="actions"><button id="refreshButton" type="button">Refresh</button><button id="printButton" type="button" class="secondary">Print roster</button><button id="csvButton" type="button" class="secondary">Export CSV</button><button id="resetPasswordButton" type="button">Reset student password</button><button id="signOutButton" type="button" class="danger">Sign out</button></div></div>
+<div class="grid">
+<div class="stats"><strong id="totalCount">0</strong><span>Total students</span></div>
+<div class="stats"><strong id="grade9Count">0</strong><span>Grade 9</span></div>
+<div class="stats"><strong id="grade10Count">0</strong><span>Grade 10</span></div>
+<div class="stats"><strong id="grade11Count">0</strong><span>Grade 11</span></div>
+</div>
+<p class="muted" style="margin-bottom:0">Grade 12 students: <strong id="grade12Count">0</strong></p>
+<div class="filters">
+<div><label for="searchInput">Search name or student ID</label><input id="searchInput" type="search" placeholder="Type a name or ID"></div>
+<div><label for="gradeFilter">Grade</label><select id="gradeFilter"><option value="">All grades</option><option>9</option><option>10</option><option>11</option><option>12</option></select></div>
+<div><label for="sectionFilter">Section</label><select id="sectionFilter"><option value="">All sections</option></select></div>
+</div>
+<p id="statusMessage" class="muted" aria-live="polite">Loading roster...</p>
+<div id="resetPasswordCard" class="card hidden" style="margin-top:18px">
+<h2>Reset Student Password</h2><p class="muted">Enter the student ID. The system will generate a new temporary password.</p>
+<label for="resetStudentId">Student ID</label><input id="resetStudentId" maxlength="40" placeholder="CHS-12-0023" autocapitalize="characters">
+<button id="confirmResetPasswordButton" type="button">Generate temporary password</button>
+<p id="resetPasswordMessage" class="message" role="alert" aria-live="polite"></p>
+<div id="temporaryPasswordResult" class="hidden" style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:14px;margin-top:12px">
+<strong>Temporary password</strong><p id="temporaryPasswordText" style="font-size:20px;letter-spacing:1px"></p><p id="temporaryPasswordStudent" class="muted"></p>
+<button id="copyTemporaryPasswordButton" type="button">Copy temporary password</button>
+</div>
+</div>
+</div>
+<div class="card"><div class="topline"><h2>Registered Students</h2><span id="visibleCount" class="muted"></span></div>
+<div class="tablewrap"><table><thead><tr><th>No.</th><th>Student ID</th><th>Full name</th><th>Grade</th><th>Section</th><th>Stream</th></tr></thead><tbody id="rosterBody"></tbody></table></div>
+</div>
 </section>
 
 <section id="academicCard" class="card hidden">
-  <div class="topline">
-    <div>
-      <h2>Academic Roster</h2>
-      <p class="muted">Academic record for each student. Enter Semester I and Semester II marks for every subject; totals, averages, ranks and pass/fail status are calculated automatically.</p>
-    </div>
-    <div class="actions no-print">
-      <button id="academicRefreshButton" type="button">Refresh academic roster</button>
-      <button id="academicPrintButton" type="button" class="secondary">Print academic roster</button>
-      <button id="academicCsvButton" type="button" class="secondary">Export CSV</button>
-    </div>
-  </div>
-  <div class="academic-controls no-print">
-    <div><label for="academicYearFilter">Academic year</label><input id="academicYearFilter" value="2026"></div>
-    <div><label for="academicGradeFilter">Grade</label><select id="academicGradeFilter"><option value="">All grades</option><option>9</option><option>10</option><option>11</option><option>12</option></select></div>
-    <div><label for="academicSectionFilter">Section</label><select id="academicSectionFilter"><option value="">All sections</option></select></div>
-  </div>
-  <p class="academic-note">Pass mark: 50%. A blank mark is treated as not yet entered and does not count toward the average. Rank is calculated among students with complete marks for the displayed subjects.</p>
-  <p id="academicStatus" class="muted" aria-live="polite">Loading academic roster...</p>
-  <div class="academic-wrap">
-    <table class="academic-table">
-      <thead id="academicHead"></thead>
-      <tbody id="academicBody"></tbody>
-    </table>
-  </div>
+<div class="topline"><div><h2>Academic Roster</h2><p class="muted">Enter Semester I and Semester II marks. Totals, averages, ranks and pass/fail status are calculated automatically.</p></div>
+<div class="actions no-print"><button id="academicRefreshButton" type="button">Refresh academic roster</button><button id="academicPrintButton" type="button" class="secondary">Print academic roster</button><button id="academicCsvButton" type="button" class="secondary">Export CSV</button></div></div>
+<div class="academic-controls no-print">
+<div><label for="academicYearFilter">Academic year</label><input id="academicYearFilter" value="2026"></div>
+<div><label for="academicGradeFilter">Grade</label><select id="academicGradeFilter"><option value="">All grades</option><option>9</option><option>10</option><option>11</option><option>12</option></select></div>
+<div><label for="academicSectionFilter">Section</label><select id="academicSectionFilter"><option value="">All sections</option></select></div>
+</div>
+<p class="academic-note">Pass mark: 50%. Blank marks are incomplete.</p>
+<p id="academicStatus" class="muted" aria-live="polite">Loading academic roster...</p>
+<div class="academic-wrap"><table class="academic-table"><thead id="academicHead"></thead><tbody id="academicBody"></tbody></table></div>
 </section>
-
 </main>
 <footer>© 2026 Chelenqo Secondary School</footer>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
+
 const SUPABASE_URL="https://yqwbdpsbtugunmtbvito.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_fV-728OBBlzFUn3QVu3oDA_K7rQBzCw";
-const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-const $=id=>document.getElementById(id);
-let allStudents=[];let visibleStudents=[];let resetCaptchaToken="";let loginCaptchaToken="";
 const TURNSTILE_SITE_KEY="0x4AAAAAAGCCoGUVEAouz5uS";
-let loginCaptchaWidget=null;
-let resetCaptchaWidget=null;
+const REQUIRED_SCHOOL_ID="CHELENQO";
 
-function onLoginCaptchaSuccess(token){
-  loginCaptchaToken=token||"";
-  $("loginCaptchaStatus").textContent=loginCaptchaToken
-    ?"Security verification completed."
-    :"Please complete the security verification.";
-}
-function onLoginCaptchaExpired(){
-  loginCaptchaToken="";
-  $("loginCaptchaStatus").textContent="Security verification expired. Please verify again.";
-}
-function onLoginCaptchaError(){
-  loginCaptchaToken="";
-  $("loginCaptchaStatus").textContent="Security verification could not load. Please refresh the page.";
-}
-function onResetCaptchaSuccess(token){
-  resetCaptchaToken=token||"";
-  $("resetCaptchaStatus").textContent=resetCaptchaToken
-    ?"Security verification completed."
-    :"Please complete the security verification.";
-}
-function onResetCaptchaExpired(){
-  resetCaptchaToken="";
-  $("resetCaptchaStatus").textContent="Security verification expired. Please verify again.";
-}
-function onResetCaptchaError(){
-  resetCaptchaToken="";
-  $("resetCaptchaStatus").textContent="Security verification could not load. Please refresh the page.";
-}
+const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{
+  auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
+});
 
-function renderLoginCaptcha(){return true;}
-function renderResetCaptcha(){return true;}
+const $=id=>document.getElementById(id);
+let loginCaptchaToken="",resetCaptchaToken="";
+let loginCaptchaWidget=null,resetCaptchaWidget=null;
+let allStudents=[],visibleStudents=[];
+let academicStudents=[],academicSubjects=[],academicMarks=[],academicRows=[];
 
-function resetLoginCaptcha(){
-  loginCaptchaToken="";
-  if(window.turnstile&&loginCaptchaWidget!==null){
-    try{window.turnstile.reset(loginCaptchaWidget)}catch(e){}
-  }
-}
-
-function resetResetCaptcha(){
-  resetCaptchaToken="";
-  if(window.turnstile&&resetCaptchaWidget!==null){
-    try{window.turnstile.reset(resetCaptchaWidget)}catch(e){}
-  }
+function setMessage(id,text,success=false){
+  const el=$(id); el.textContent=text; el.className=success?"message success":"message";
 }
 function showLogin(message=""){
-  $("loginCard").classList.remove("hidden");
-  $("resetCard").classList.add("hidden");
-  $("recoveryCard").classList.add("hidden");
-  $("rosterCard").classList.add("hidden");
-  $("loginMessage").textContent=message;
-  setTimeout(renderLoginCaptcha,100);
+  $("loginCard").classList.remove("hidden");$("resetCard").classList.add("hidden");$("recoveryCard").classList.add("hidden");
+  $("rosterCard").classList.add("hidden");$("academicCard").classList.add("hidden");
+  setMessage("loginMessage",message,false);
+  renderLoginCaptcha();
 }
-function showRoster(){$("loginCard").classList.add("hidden");$("resetCard").classList.add("hidden");$("recoveryCard").classList.add("hidden");$("rosterCard").classList.remove("hidden")}
 function showResetCard(){
-  $("loginCard").classList.add("hidden");
-  $("recoveryCard").classList.add("hidden");
-  $("rosterCard").classList.add("hidden");
-  $("resetCard").classList.remove("hidden");
-  setTimeout(renderResetCaptcha,100);
+  $("loginCard").classList.add("hidden");$("recoveryCard").classList.add("hidden");$("rosterCard").classList.add("hidden");$("academicCard").classList.add("hidden");
+  $("resetCard").classList.remove("hidden");renderResetCaptcha();
 }
-function showRecoveryCard(){$("loginCard").classList.add("hidden");$("resetCard").classList.add("hidden");$("rosterCard").classList.add("hidden");$("recoveryCard").classList.remove("hidden")}
+function showRecoveryCard(){
+  $("loginCard").classList.add("hidden");$("resetCard").classList.add("hidden");$("rosterCard").classList.add("hidden");$("academicCard").classList.add("hidden");
+  $("recoveryCard").classList.remove("hidden");
+}
+function showRoster(){
+  $("loginCard").classList.add("hidden");$("resetCard").classList.add("hidden");$("recoveryCard").classList.add("hidden");
+  $("rosterCard").classList.remove("hidden");$("academicCard").classList.remove("hidden");
+}
 function recoveryRedirectUrl(){return window.location.origin+window.location.pathname}
-function safeCsv(value){let s=String(value??"");if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}
-async function loadRoster(){
-  $("statusMessage").textContent="Loading student records...";
-  $("refreshButton").disabled=true;
+
+function renderLoginCaptcha(){
+  if(!window.turnstile)return;
+  if(loginCaptchaWidget!==null){try{window.turnstile.reset(loginCaptchaWidget);return}catch(e){}}
+  const el=$("loginCaptcha");
+  if(!el)return;
   try{
-    const rows=[];const pageSize=500;
-    for(let start=0;start<10000;start+=pageSize){
-      const {data,error}=await client.from("profiles").select("student_code,full_name,grade_level,section,stream").eq("role","student").eq("school_id","CHELENQO").order("grade_level").order("section").order("full_name").range(start,start+pageSize-1);
-      if(error)throw error;
-      rows.push(...(data||[]));
-      if(!data||data.length<pageSize)break;
-    }
-    allStudents=rows;updateStats();updateSectionOptions();renderRoster();
-    $("statusMessage").textContent="Roster loaded successfully.";
-  }catch(error){
-    $("statusMessage").textContent="Could not load roster. Check administrator access and database policies, then try Refresh.";
-    $("rosterBody").innerHTML='<tr><td colspan="6">Roster could not be loaded.</td></tr>';
-    console.error("Roster load error:",error);
-  }finally{$("refreshButton").disabled=false}
+    loginCaptchaWidget=window.turnstile.render(el,{
+      sitekey:TURNSTILE_SITE_KEY,
+      callback:t=>{loginCaptchaToken=t||"";$("loginCaptchaStatus").textContent="Security verification completed.";},
+      "expired-callback":()=>{loginCaptchaToken="";$("loginCaptchaStatus").textContent="Security verification expired. Please verify again.";},
+      "error-callback":()=>{loginCaptchaToken="";$("loginCaptchaStatus").textContent="Cloudflare verification could not load. Refresh the page and try again.";}
+    });
+  }catch(e){$("loginCaptchaStatus").textContent="Cloudflare verification could not load. Refresh the page and try again.";}
+}
+function renderResetCaptcha(){
+  if(!window.turnstile)return;
+  if(resetCaptchaWidget!==null){try{window.turnstile.reset(resetCaptchaWidget);return}catch(e){}}
+  const el=$("resetCaptcha");
+  if(!el)return;
+  try{
+    resetCaptchaWidget=window.turnstile.render(el,{
+      sitekey:TURNSTILE_SITE_KEY,
+      callback:t=>{resetCaptchaToken=t||"";$("resetCaptchaStatus").textContent="Security verification completed.";},
+      "expired-callback":()=>{resetCaptchaToken="";$("resetCaptchaStatus").textContent="Security verification expired. Please verify again.";},
+      "error-callback":()=>{resetCaptchaToken="";$("resetCaptchaStatus").textContent="Cloudflare verification could not load. Refresh the page and try again.";}
+    });
+  }catch(e){$("resetCaptchaStatus").textContent="Cloudflare verification could not load. Refresh the page and try again.";}
+}
+function resetLoginCaptcha(){loginCaptchaToken="";if(window.turnstile&&loginCaptchaWidget!==null){try{window.turnstile.reset(loginCaptchaWidget)}catch(e){}}}
+function resetResetCaptcha(){resetCaptchaToken="";if(window.turnstile&&resetCaptchaWidget!==null){try{window.turnstile.reset(resetCaptchaWidget)}catch(e){}}}
+
+async function verifyAndShow(user){
+  if(!user?.id)throw new Error("No authenticated user was found.");
+  const {data:profile,error}=await client.from("profiles").select("full_name,role,school_id").eq("id",user.id).maybeSingle();
+  if(error)throw new Error("Administrator profile could not be read: "+error.message);
+  if(!profile){await client.auth.signOut();throw new Error("Your account has no CHELENQO profile.");}
+  if(profile.role!=="admin"){await client.auth.signOut();throw new Error("This account is not an administrator.");}
+  if(profile.school_id!==REQUIRED_SCHOOL_ID){await client.auth.signOut();throw new Error("This administrator is not assigned to CHELENQO.");}
+  $("adminName").textContent="Signed in as "+(profile.full_name||user.email||"Administrator");
+  showRoster();await loadRoster();await loadAcademicRoster();
+}
+
+async function loadRoster(){
+  $("statusMessage").textContent="Loading student records...";$("refreshButton").disabled=true;
+  try{
+    const {data,error}=await client.from("profiles").select("student_code,full_name,grade_level,section,stream")
+      .eq("role","student").eq("school_id",REQUIRED_SCHOOL_ID).order("grade_level").order("section").order("full_name");
+    if(error)throw error;
+    allStudents=data||[];updateStats();updateSectionOptions();renderRoster();$("statusMessage").textContent="Roster loaded successfully.";
+  }catch(e){$("statusMessage").textContent="Could not load roster: "+e.message;$("rosterBody").innerHTML="<tr><td colspan='6'>Roster could not be loaded.</td></tr>";}
+  finally{$("refreshButton").disabled=false}
 }
 function updateStats(){
   $("totalCount").textContent=allStudents.length;
-  [9,10,11].forEach(g=>$("grade"+g+"Count").textContent=allStudents.filter(s=>s.grade_level===g).length);
-  $("grade12Count").textContent=allStudents.filter(s=>s.grade_level===12).length;
+  [9,10,11].forEach(g=>$("grade"+g+"Count").textContent=allStudents.filter(s=>Number(s.grade_level)===g).length);
+  $("grade12Count").textContent=allStudents.filter(s=>Number(s.grade_level)===12).length;
 }
 function updateSectionOptions(){
-  const select=$("sectionFilter");const current=select.value;
-  const sections=[...new Set(allStudents.map(s=>s.section).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
-  select.replaceChildren(new Option("All sections",""));
-  sections.forEach(section=>select.add(new Option(section,section)));
-  if(sections.includes(current))select.value=current;
+  const s=$("sectionFilter"),cur=s.value,sections=[...new Set(allStudents.map(x=>x.section).filter(Boolean))].sort();
+  s.replaceChildren(new Option("All sections",""));sections.forEach(x=>s.add(new Option(x,x)));if(sections.includes(cur))s.value=cur;
 }
 function renderRoster(){
-  const term=$("searchInput").value.trim().toLowerCase();const grade=$("gradeFilter").value;const section=$("sectionFilter").value;
+  const term=$("searchInput").value.trim().toLowerCase(),grade=$("gradeFilter").value,section=$("sectionFilter").value;
   visibleStudents=allStudents.filter(s=>(!grade||String(s.grade_level)===grade)&&(!section||s.section===section)&&(!term||[s.student_code,s.full_name].some(v=>String(v||"").toLowerCase().includes(term))));
-  const body=$("rosterBody");body.replaceChildren();
-  $("visibleCount").textContent=visibleStudents.length+" shown";
-  if(!visibleStudents.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=6;td.textContent="No students match these filters.";tr.append(td);body.append(tr);return}
-  visibleStudents.forEach((student,index)=>{
-    const tr=document.createElement("tr");
-    [index+1,student.student_code||"—",student.full_name||"—",student.grade_level??"—",student.section||"—",student.stream||"—"].forEach(value=>{const td=document.createElement("td");td.textContent=String(value);tr.append(td)});
-    body.append(tr);
-  });
+  $("visibleCount").textContent=visibleStudents.length+" shown";const body=$("rosterBody");body.replaceChildren();
+  if(!visibleStudents.length){body.innerHTML="<tr><td colspan='6'>No students match these filters.</td></tr>";return}
+  visibleStudents.forEach((s,i)=>{const tr=document.createElement("tr");[i+1,s.student_code||"—",s.full_name||"—",s.grade_level??"—",s.section||"—",s.stream||"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.append(td)});body.append(tr)});
 }
+function safeCsv(v){let s=String(v??"");if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}
 function exportCsv(){
   const rows=[["No.","Student ID","Full name","Grade","Section","Stream"],...visibleStudents.map((s,i)=>[i+1,s.student_code,s.full_name,s.grade_level,s.section,s.stream])];
-  const csv="\uFEFF"+rows.map(row=>row.map(safeCsv).join(",")).join("\r\n");
-  const blob=new Blob([csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);
-  const a=document.createElement("a");a.href=url;a.download="CHELENQO_student_roster.csv";document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
+  const blob=new Blob(["\uFEFF"+rows.map(r=>r.map(safeCsv).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob);
+  const a=document.createElement("a");a.href=url;a.download="CHELENQO_student_roster.csv";a.click();URL.revokeObjectURL(url);
 }
-async function verifyAndShow(user){
-  if(!user?.id){
-    throw new Error("No authenticated user was found.");
-  }
 
-  const {data:profile,error} = await client
-    .from("profiles")
-    .select("full_name,role,school_id")
-    .eq("id",user.id)
-    .maybeSingle();
-
-  console.log("Authenticated user:", user);
-  console.log("Profile:", profile);
-  console.log("Profile error:", error);
-
-  if(error){
-    throw new Error(
-      "Your account signed in, but the administrator profile could not be read. " +
-      "Database error: " + error.message
-    );
-  }
-
-  if(!profile){
-    await client.auth.signOut();
-    throw new Error("Your account has no CHELENQO profile.");
-  }
-
-  if(profile.role !== "admin"){
-    await client.auth.signOut();
-    throw new Error("Your profile role is '" + profile.role + "', not 'admin'.");
-  }
-
-  if(profile.school_id !== "CHELENQO"){
-    await client.auth.signOut();
-    throw new Error("Your administrator profile is not assigned to CHELENQO.");
-  }
-
-  $("adminName").textContent =
-    "Signed in as " + (profile.full_name || "Administrator");
-
-  showRoster();
-  $("academicCard").classList.remove("hidden");
-  await loadRoster();
-  await loadAcademicRoster();
-}
-$("forgotPasswordLink").addEventListener("click",event=>{event.preventDefault();$("resetEmail").value=$("email").value.trim();$("resetRequestMessage").textContent="";showResetCard();});
-$("backToLoginLink").addEventListener("click",event=>{
-  event.preventDefault();
-  resetResetCaptcha();
-  showLogin("");
-  $("email").focus();
-});
-$("forgotPasswordForm").addEventListener("submit",async event=>{
-  event.preventDefault();
-  const button=$("sendResetButton");button.disabled=true;button.textContent="Sending...";
-  $("resetRequestMessage").className="";
+$("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();const b=$("loginButton");b.disabled=true;b.textContent="Signing in...";
   try{
-    const email=$("resetEmail").value.trim();
-    if(!resetCaptchaToken)throw new Error("Please complete the CAPTCHA verification first.");
-    const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:recoveryRedirectUrl(),captchaToken:resetCaptchaToken});
-    if(error)throw error;
-    $("resetRequestMessage").className="success";
-    $("resetRequestMessage").textContent="If this administrator email is registered, a password-reset email has been sent. Check your inbox and spam folder.";
-  }catch(error){
-    $("resetRequestMessage").textContent=error.message||"Could not send the reset email.";
-  }finally{button.disabled=false;button.textContent="Send reset email";resetCaptchaToken="";if(window.turnstile){const el=document.getElementById("resetCaptcha");if(el){try{window.turnstile.reset(el)}catch(e){}}}}
-});
-$("recoveryForm").addEventListener("submit",async event=>{
-  event.preventDefault();
-  const password=$("newAdminPassword").value;
-  const confirm=$("confirmAdminPassword").value;
-  if(password.length<8){$("recoveryMessage").textContent="Password must be at least 8 characters.";return;}
-  if(password!==confirm){$("recoveryMessage").textContent="The two passwords do not match.";return;}
-  const button=$("updatePasswordButton");button.disabled=true;button.textContent="Updating...";
-  try{
-    const {error}=await client.auth.updateUser({password});
-    if(error)throw error;
-    $("recoveryMessage").className="success";
-    $("recoveryMessage").textContent="Password updated successfully. You can now sign in with your new password.";
-    setTimeoutsetTimeout(function(){
-  if(!window.turnstile){
-    $("loginCaptchaStatus").textContent="Cloudflare verification is not loading. Please refresh the page.";
-  }
-},10000);
-
-(async()=>{await client.auth.signOut();showLogin("Password reset complete. Sign in with your new password.");},1200);
-  }catch(error){$("recoveryMessage").textContent=error.message||"Could not update the password.";}
-  finally{button.disabled=false;button.textContent="Update password";}
-});
-client.auth.onAuthStateChange((event)=>{
-  if(event==="PASSWORD_RECOVERY"){showRecoveryCard();}
-});
-
-$("loginForm").addEventListener("submit",async event=>{
-  event.preventDefault();const button=$("loginButton");button.disabled=true;button.textContent="Signing in...";
-  try{
-    if(!loginCaptchaToken)throw new Error("Please complete the CAPTCHA verification first.");
+    if(!loginCaptchaToken)throw new Error("Please complete the Cloudflare security verification first.");
     const {data,error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value,options:{captchaToken:loginCaptchaToken}});
-    if(error||!data.user)throw new Error("Sign-in failed. Check your email and password.");
+    if(error)throw new Error(error.message);
     await verifyAndShow(data.user);
-  }catch(error){showLogin(error.message||"Unable to sign in.");}
-  finally{
-    button.disabled=false;
-    button.textContent="Sign in";
-  }
+  }catch(err){showLogin(err.message||"Sign-in failed.");}
+  finally{b.disabled=false;b.textContent="Sign in";resetLoginCaptcha();}
 });
+
+$("forgotPasswordLink").addEventListener("click",e=>{e.preventDefault();$("resetEmail").value=$("email").value.trim();showResetCard()});
+$("backToLoginLink").addEventListener("click",e=>{e.preventDefault();resetResetCaptcha();showLogin("");$("email").focus()});
+
+$("forgotPasswordForm").addEventListener("submit",async e=>{
+  e.preventDefault();const b=$("sendResetButton");b.disabled=true;b.textContent="Sending...";
+  try{
+    if(!resetCaptchaToken)throw new Error("Please complete the Cloudflare security verification first.");
+    const {error}=await client.auth.resetPasswordForEmail($("resetEmail").value.trim(),{redirectTo:recoveryRedirectUrl(),captchaToken:resetCaptchaToken});
+    if(error)throw error;
+    setMessage("resetRequestMessage","If this administrator email is registered, a password-reset email has been sent.",true);
+  }catch(err){setMessage("resetRequestMessage",err.message||"Could not send the reset email.");}
+  finally{b.disabled=false;b.textContent="Send reset email";resetResetCaptcha()}
+});
+
+$("recoveryForm").addEventListener("submit",async e=>{
+  e.preventDefault();const p=$("newAdminPassword").value,c=$("confirmAdminPassword").value;
+  if(p.length<8){setMessage("recoveryMessage","Password must be at least 8 characters.");return}
+  if(p!==c){setMessage("recoveryMessage","The two passwords do not match.");return}
+  const b=$("updatePasswordButton");b.disabled=true;b.textContent="Updating...";
+  try{
+    const {error}=await client.auth.updateUser({password:p});if(error)throw error;
+    setMessage("recoveryMessage","Password updated successfully. You can now sign in.",true);
+    setTimeout(async()=>{await client.auth.signOut();showLogin("Password reset complete. Sign in with your new password.");},1200);
+  }catch(err){setMessage("recoveryMessage",err.message||"Could not update the password.");}
+  finally{b.disabled=false;b.textContent="Update password"}
+});
+client.auth.onAuthStateChange((event)=>{if(event==="PASSWORD_RECOVERY")showRecoveryCard()});
+
 $("refreshButton").addEventListener("click",loadRoster);
-$("resetPasswordButton").addEventListener("click",()=>{
-  const card=$("resetPasswordCard");
-  card.classList.toggle("hidden");
-  if(!card.classList.contains("hidden")) $("resetStudentId").focus();
-});
+$("searchInput").addEventListener("input",renderRoster);$("gradeFilter").addEventListener("change",renderRoster);$("sectionFilter").addEventListener("change",renderRoster);
+$("printButton").addEventListener("click",()=>window.print());$("csvButton").addEventListener("click",exportCsv);
+$("signOutButton").addEventListener("click",async()=>{await client.auth.signOut();$("loginForm").reset();showLogin("You have signed out.")});
+
+$("resetPasswordButton").addEventListener("click",()=>{$("resetPasswordCard").classList.toggle("hidden")});
 $("confirmResetPasswordButton").addEventListener("click",async()=>{
-  const button=$("confirmResetPasswordButton");
-  const studentId=$("resetStudentId").value.trim().toUpperCase().replace(/[^A-Z0-9-]/g,"");
-  $("temporaryPasswordResult").classList.add("hidden");
-  $("resetPasswordMessage").textContent="";
-  if(!/^CHS-(09|10|11|12)-\d{4,}$/.test(studentId)){
-    $("resetPasswordMessage").textContent="Enter a valid CHELENQO student ID, for example CHS-12-0023.";
-    return;
-  }
-  button.disabled=true;button.textContent="Resetting...";
+  const b=$("confirmResetPasswordButton"),id=$("resetStudentId").value.trim().toUpperCase();
+  if(!/^CHS-(09|10|11|12)-\d{4,}$/.test(id)){setMessage("resetPasswordMessage","Enter a valid CHELENQO student ID, for example CHS-12-0023.");return}
+  b.disabled=true;b.textContent="Resetting...";
   try{
-    const {data,error}=await client.functions.invoke("reset-student-password",{body:{student_code:studentId}});
-    if(error) throw error;
-    if(!data?.success||!data?.temporary_password) throw new Error(data?.error||"Password reset failed.");
-    $("temporaryPasswordText").textContent=data.temporary_password;
-    $("temporaryPasswordStudent").textContent=(data.student?.full_name||"Student")+" — "+(data.student?.student_id||studentId);
-    $("temporaryPasswordResult").classList.remove("hidden");
-    $("resetPasswordMessage").textContent="Password reset successfully. Give the temporary password to the student privately.";
-    $("resetPasswordMessage").style.color="#166534";
-  }catch(error){
-    $("resetPasswordMessage").textContent=error?.message||"Could not reset the student password.";
-    $("resetPasswordMessage").style.color="#b42318";
-  }finally{button.disabled=false;button.textContent="Generate temporary password";}
+    const {data,error}=await client.functions.invoke("reset-student-password",{body:{student_code:id}});
+    if(error)throw error;if(!data?.success||!data?.temporary_password)throw new Error(data?.error||"Password reset failed.");
+    $("temporaryPasswordText").textContent=data.temporary_password;$("temporaryPasswordStudent").textContent=(data.student?.full_name||"Student")+" — "+(data.student?.student_id||id);
+    $("temporaryPasswordResult").classList.remove("hidden");setMessage("resetPasswordMessage","Password reset successfully.",true);
+  }catch(err){setMessage("resetPasswordMessage",err.message||"Could not reset the student password.");}
+  finally{b.disabled=false;b.textContent="Generate temporary password"}
 });
-$("copyTemporaryPasswordButton").addEventListener("click",async()=>{
-  try{
-    await navigator.clipboard.writeText($("temporaryPasswordText").textContent);
-    $("resetPasswordMessage").textContent="Temporary password copied.";
-    $("resetPasswordMessage").style.color="#166534";
-  }catch(error){
-    $("resetPasswordMessage").textContent="Select and copy the temporary password manually.";
-  }
-});
-
-$("printButton").addEventListener("click",()=>window.print());
-$("csvButton").addEventListener("click",exportCsv);
-$("searchInput").addEventListener("input",renderRoster);
-$("gradeFilter").addEventListener("change",renderRoster);
-$("sectionFilter").addEventListener("change",renderRoster);
-$("signOutButton").addEventListener("click",async()=>{
-  await client.auth.signOut();
-  $("loginForm").reset();
-  resetLoginCaptcha();
-  showLogin("You have signed out.");
-});
-
-let academicStudents=[];
-let academicSubjects=[];
-let academicMarks=[];
-let academicRows=[];
+$("copyTemporaryPasswordButton").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("temporaryPasswordText").textContent);setMessage("resetPasswordMessage","Temporary password copied.",true)}catch(e){setMessage("resetPasswordMessage","Select and copy the temporary password manually.")}});
 
 async function loadAcademicRoster(){
-  const status=$("academicStatus");
-  status.textContent="Loading academic records...";
+  const status=$("academicStatus"),year=($("academicYearFilter").value||"2026").trim();status.textContent="Loading academic records...";
   try{
-    const year=($("academicYearFilter").value||"2026").trim();
-    const [{data:students,error:studentError},{data:subjects,error:subjectError},{data:marks,error:marksError}]=await Promise.all([
-      client.from("profiles").select("id,student_code,full_name,grade_level,section,stream,sex,age").eq("role","student").eq("school_id","CHELENQO").order("grade_level").order("section").order("full_name"),
+    const [a,b,c]=await Promise.all([
+      client.from("profiles").select("id,student_code,full_name,grade_level,section,stream,sex,age").eq("role","student").eq("school_id",REQUIRED_SCHOOL_ID).order("grade_level").order("section").order("full_name"),
       client.from("subjects").select("id,subject_name,grade_level").order("grade_level").order("subject_name"),
-      client.from("academic_marks").select("student_id,subject_id,semester,academic_year,mark,max_mark").eq("academic_year",year)
+      client.from("academic_marks").select("id,student_id,subject_id,semester,academic_year,mark,max_mark").eq("academic_year",year)
     ]);
-    if(studentError)throw studentError;
-    if(subjectError)throw subjectError;
-    if(marksError)throw marksError;
-    academicStudents=students||[];
-    academicSubjects=subjects||[];
-    academicMarks=marks||[];
-    updateAcademicSectionOptions();
-    renderAcademicRoster();
-    status.textContent="Academic roster loaded successfully.";
-  }catch(error){
-    console.error("Academic roster error:",error);
-    status.textContent="Could not load academic roster: "+(error.message||"unknown error");
-  }
+    if(a.error)throw a.error;if(b.error)throw b.error;if(c.error)throw c.error;
+    academicStudents=a.data||[];academicSubjects=b.data||[];academicMarks=c.data||[];
+    updateAcademicSectionOptions();renderAcademicRoster();status.textContent="Academic roster loaded successfully.";
+  }catch(e){status.textContent="Could not load academic roster: "+e.message}
 }
-
 function updateAcademicSectionOptions(){
-  const select=$("academicSectionFilter"), current=select.value;
-  const sections=[...new Set(academicStudents.map(s=>s.section).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
-  select.replaceChildren(new Option("All sections",""));
-  sections.forEach(s=>select.add(new Option(s,s)));
-  if(sections.includes(current))select.value=current;
+  const s=$("academicSectionFilter"),cur=s.value,sections=[...new Set(academicStudents.map(x=>x.section).filter(Boolean))].sort();
+  s.replaceChildren(new Option("All sections",""));sections.forEach(x=>s.add(new Option(x,x)));if(sections.includes(cur))s.value=cur;
 }
-
-function getSubjectsForGrade(grade){
-  return academicSubjects.filter(s=>Number(s.grade_level)===Number(grade));
-}
-
+function getSubjectsForGrade(g){return academicSubjects.filter(s=>Number(s.grade_level)===Number(g))}
 function markValue(studentId,subjectId,semester){
-  const m=academicMarks.find(x=>x.student_id===studentId&&x.subject_id===subjectId&&x.semester===semester);
-  return m ? Number(m.mark) : null;
+  const m=academicMarks.find(x=>x.student_id===studentId&&x.subject_id===subjectId&&String(x.semester).toUpperCase()===semester.toUpperCase());
+  return m?.mark==null?null:Number(m.mark);
 }
-
 function renderAcademicRoster(){
-  const grade=$("academicGradeFilter").value;
-  const section=$("academicSectionFilter").value;
-  const students=academicStudents.filter(s=>
-    (!grade||String(s.grade_level)===grade)&&(!section||s.section===section)
-  );
-  const head=$("academicHead"),body=$("academicBody");
-  head.replaceChildren();body.replaceChildren();
-  academicRows=[];
-
-  if(!students.length){
-    const tr=document.createElement("tr"),td=document.createElement("td");
-    td.colSpan=8;td.textContent="No students match the selected filters.";tr.append(td);body.append(tr);return;
-  }
-
-  const uniqueSubjects=[...new Map(students.flatMap(s=>getSubjectsForGrade(s.grade_level)).map(x=>[x.id,x])).values()];
-  const hr=document.createElement("tr");
-  ["No.","Full name","Sex","Age"].forEach(x=>{const th=document.createElement("th");th.textContent=x;hr.append(th)});
-  uniqueSubjects.forEach(sub=>{
-    const th=document.createElement("th");th.colSpan=3;th.textContent=sub.subject_name;hr.append(th);
+  const grade=$("academicGradeFilter").value,section=$("academicSectionFilter").value;
+  const students=academicStudents.filter(s=>(!grade||String(s.grade_level)===grade)&&(!section||s.section===section));
+  const head=$("academicHead"),body=$("academicBody");head.replaceChildren();body.replaceChildren();academicRows=[];
+  if(!students.length){body.innerHTML="<tr><td colspan='8'>No students match the selected filters.</td></tr>";return}
+  const subjects=[...new Map(students.flatMap(s=>getSubjectsForGrade(s.grade_level)).map(s=>[s.id,s])).values()];
+  const h1=document.createElement("tr");["No.","Full name","Sex","Age"].forEach(x=>{const th=document.createElement("th");th.textContent=x;h1.append(th)});
+  subjects.forEach(s=>{const th=document.createElement("th");th.colSpan=3;th.textContent=s.subject_name;h1.append(th)});
+  ["Total mark","Average","Rank","Result"].forEach(x=>{const th=document.createElement("th");th.textContent=x;h1.append(th)});head.append(h1);
+  const h2=document.createElement("tr");for(let i=0;i<4;i++){const th=document.createElement("th");h2.append(th)}
+  subjects.forEach(()=>["Sem I","Sem II","Total"].forEach(x=>{const th=document.createElement("th");th.textContent=x;h2.append(th)}));for(let i=0;i<4;i++)h2.append(document.createElement("th"));head.append(h2);
+  const rows=students.map(student=>{
+    const subs=getSubjectsForGrade(student.grade_level),items=subs.map(sub=>{const i=markValue(student.id,sub.id,"I"),ii=markValue(student.id,sub.id,"II");return {sub,i,ii,total:i==null||ii==null?null:i+ii}});
+    const complete=items.length>0&&items.every(x=>x.total!=null),grand=items.reduce((a,x)=>a+(x.total||0),0),average=complete?grand/(items.length*2):null;
+    return {student,items,complete,grand,average,passed:complete&&average>=50,rank:null}
   });
-  ["Total mark","Average","Rank","Result"].forEach(x=>{const th=document.createElement("th");th.textContent=x;hr.append(th)});
-  head.append(hr);
-
-  const hr2=document.createElement("tr");
-  ["","","",""].forEach(()=>{const th=document.createElement("th");th.textContent="";hr2.append(th)});
-  uniqueSubjects.forEach(()=>["Sem I","Sem II","Total"].forEach(x=>{const th=document.createElement("th");th.textContent=x;hr2.append(th)}));
-  ["","","",""].forEach(()=>{const th=document.createElement("th");th.textContent="";hr2.append(th)});
-  head.append(hr2);
-
-  const provisional=[];
-  students.forEach((student,index)=>{
-    const subjects=getSubjectsForGrade(student.grade_level);
-    const row={student,subjectTotals:[],grandTotal:0,counted:0,complete:true,subjectCount:subjects.length};
-    subjects.forEach(sub=>{
-      const i=markValue(student.id,sub.id,"I"), ii=markValue(student.id,sub.id,"II");
-      const total=(i==null||ii==null)?null:i+ii;
-      row.subjectTotals.push({sub,i,ii,total});
-      if(total==null)row.complete=false;
-      else{row.grandTotal+=total;row.counted++;}
+  const ranked=rows.filter(r=>r.complete).sort((a,b)=>b.average-a.average);let last=null,rank=0;
+  ranked.forEach((r,i)=>{if(last===null||r.average!==last)rank=i+1;r.rank=rank;last=r.average});academicRows=rows;
+  rows.forEach((r,i)=>{
+    const tr=document.createElement("tr");[i+1,r.student.full_name||"—",r.student.sex||"—",r.student.age??"—"].forEach((v,j)=>{const td=document.createElement("td");td.textContent=String(v);if(j===1)td.className="student-name";tr.append(td)});
+    subjects.filter(s=>Number(s.grade_level)===Number(r.student.grade_level)).forEach(sub=>{
+      const item=r.items.find(x=>x.sub.id===sub.id);[["I",item?.i],["II",item?.ii],["T",item?.total]].forEach(([k,v])=>{
+        const td=document.createElement("td");if(k==="T"){td.textContent=v==null?"—":Number(v).toFixed(2);tr.append(td);return}
+        const input=document.createElement("input");input.className="mark-input";input.type="number";input.min="0";input.max="50";input.step="0.01";input.value=v==null?"":v;
+        input.dataset.studentId=r.student.id;input.dataset.subjectId=sub.id;input.dataset.semester=k;input.addEventListener("change",saveAcademicMark);td.append(input);tr.append(td)
+      })
     });
-    row.average=row.complete&&row.subjectCount?row.grandTotal/(row.subjectCount*2):null;
-    row.passed=row.complete&&row.average>=50;
-    provisional.push(row);
-  });
-
-  const ranked=provisional.filter(r=>r.complete&&r.subjectCount>0).sort((a,b)=>b.average-a.average);
-  let lastAverage=null,lastRank=0;
-  ranked.forEach((r,i)=>{
-    if(lastAverage===null||r.average!==lastAverage)lastRank=i+1;
-    r.rank=lastRank;lastAverage=r.average;
-  });
-  academicRows=provisional;
-
-  provisional.forEach((row,index)=>{
-    const tr=document.createElement("tr");
-    [index+1,row.student.full_name||"—",row.student.sex||"—",row.student.age??"—"].forEach((v,i)=>{
-      const td=document.createElement("td");td.textContent=String(v);if(i===1)td.className="student-name";tr.append(td);
-    });
-    uniqueSubjects.filter(sub=>Number(sub.grade_level)===Number(row.student.grade_level)).forEach(sub=>{
-      const item=row.subjectTotals.find(x=>x.sub.id===sub.id);
-      [["I",item?.i],["II",item?.ii],["T",item?.total]].forEach(([kind,val])=>{
-        const td=document.createElement("td");
-        if(kind==="T"){td.textContent=val==null?"—":Number(val).toFixed(2);tr.append(td);return;}
-        const input=document.createElement("input");
-        input.className="mark-input";input.type="number";input.min="0";input.max="50";input.step="0.01";
-        input.value=val==null?"":val;input.placeholder="—";
-        input.dataset.studentId=row.student.id;input.dataset.subjectId=sub.id;input.dataset.semester=kind;
-        input.addEventListener("change",saveAcademicMark);
-        td.append(input);tr.append(td);
-      });
-    });
-    [["Total mark",row.complete?row.grandTotal.toFixed(2):"—"],["Average",row.average==null?"—":row.average.toFixed(2)],["Rank",row.rank||"—"],["Result",row.complete?(row.passed?"PASSED":"FAILED"):"INCOMPLETE"]].forEach(([label,val])=>{
-      const td=document.createElement("td");td.textContent=val;
-      if(label==="Result")td.className=val==="PASSED"?"status-pass":val==="FAILED"?"status-fail":"";
-      tr.append(td);
-    });
-    body.append(tr);
-  });
+    [[r.complete?r.grand.toFixed(2):"—",r.average==null?"—":r.average.toFixed(2),r.rank||"—",r.complete?(r.passed?"PASSED":"FAILED"):"INCOMPLETE"] .forEach((v,j)=>{const td=document.createElement("td");td.textContent=v;if(j===3)td.className=v==="PASSED"?"status-pass":v==="FAILED"?"status-fail":"";tr.append(td)});body.append(tr)
+  })
 }
-
-async function saveAcademicMark(event){
-  const input=event.target;
-  const year=($("academicYearFilter").value||"2026").trim();
-  const studentId=input.dataset.studentId,subjectId=input.dataset.subjectId,semester=input.dataset.semester;
-  const value=input.value===""?null:Number(input.value);
-  if(value!==null&&(value<0||value>50)){input.value="";return;}
-
-  const existing=academicMarks.find(x=>x.student_id===studentId&&x.subject_id===subjectId&&x.semester===semester&&x.academic_year===year);
-  if(value===null){
-    if(existing){
-      const {error}=await client.from("academic_marks").delete().eq("id",existing.id);
-      if(error){alert("Could not delete mark: "+error.message);return;}
-      academicMarks=academicMarks.filter(x=>x.id!==existing.id);
+async function saveAcademicMark(e){
+  const input=e.target,year=($("academicYearFilter").value||"2026").trim(),studentId=input.dataset.studentId,subjectId=input.dataset.subjectId,semester=input.dataset.semester,value=input.value===""?null:Number(input.value);
+  if(value!==null&&(value<0||value>50)){input.value="";return}
+  const existing=academicMarks.find(x=>x.student_id===studentId&&x.subject_id===subjectId&&x.academic_year===year&&String(x.semester).toUpperCase()===semester.toUpperCase());
+  try{
+    if(value===null){if(existing){const {error}=await client.from("academic_marks").delete().eq("id",existing.id);if(error)throw error;academicMarks=academicMarks.filter(x=>x.id!==existing.id)}}
+    else{
+      const payload={student_id:studentId,subject_id:subjectId,semester,academic_year:year,mark:value,max_mark:50};
+      if(existing){const {data,error}=await client.from("academic_marks").update(payload).eq("id",existing.id).select().single();if(error)throw error;academicMarks[academicMarks.findIndex(x=>x.id===existing.id)]=data}
+      else{const {data,error}=await client.from("academic_marks").insert(payload).select().single();if(error)throw error;academicMarks.push(data)}
     }
-  }else{
-    const payload={
-      student_id:studentId,
-      subject_id:subjectId,
-      semester,
-      academic_year:year,
-      mark:value,
-      max_mark:50
-    };
-    let result;
-    if(existing){
-      result=await client.from("academic_marks").update(payload).eq("id",existing.id).select().single();
-    }else{
-      result=await client.from("academic_marks").insert(payload).select().single();
-    }
-    if(result.error){alert("Could not save mark: "+result.error.message);return;}
-    const idx=academicMarks.findIndex(x=>x.id===existing?.id);
-    if(idx>=0)academicMarks[idx]=result.data;else academicMarks.push(result.data);
-  }
-  renderAcademicRoster();
+    renderAcademicRoster();
+  }catch(err){alert("Could not save mark: "+err.message)}
 }
-
-$("academicGradeFilter").value;
-  const section=$("academicSectionFilter").value;
-  const students=academicStudents.filter(s=>
-    (!grade||String(s.grade_level)===grade)&&(!section||s.section===section)
-  );
-  const head=$("academicHead"),body=$("academicBody");
-  head.replaceChildren();body.replaceChildren();
-  academicRows=[];
-
-  if(!students.length){
-    const tr=document.createElement("tr"),td=document.createElement("td");
-    td.colSpan=8;td.textContent="No students match the selected filters.";tr.append(td);body.append(tr);return;
-  }
-
-  const subjectsByGrade={};
-  students.forEach(s=>subjectsByGrade[s.grade_level]=getSubjectsForGrade(s.grade_level));
-  const uniqueSubjects=[...new Map(students.flatMap(s=>subjectsByGrade[s.grade_level]).map(x=>[x.id,x])).values()];
-  const hr=document.createElement("tr");
-  ["No.","Full name","Sex","Age"].forEach(x=>{const th=document.createElement("th");th.textContent=x;hr.append(th)});
-  uniqueSubjects.forEach(sub=>{
-    const th=document.createElement("th");th.colSpan=3;th.textContent=sub.subject_name;hr.append(th);
-  });
-  ["Total mark","Average","Rank","Result"].forEach(x=>{const th=document.createElement("th");th.textContent=x;hr.append(th)});
-  head.append(hr);
-
-  // second header row for subject semester columns
-  const hr2=document.createElement("tr");
-  ["","","",""].forEach(x=>{const th=document.createElement("th");th.textContent=x;hr2.append(th)});
-  uniqueSubjects.forEach(()=>["Sem I","Sem II","Total"].forEach(x=>{const th=document.createElement("th");th.textContent=x;hr2.append(th)}));
-  ["","","",""].forEach(x=>{const th=document.createElement("th");th.textContent=x;hr2.append(th)});
-  head.append(hr2);
-
-  const provisional=[];
-  students.forEach((student,index)=>{
-    const row={student,subjectTotals:[],grandTotal:0,counted:0,complete:true};
-    uniqueSubjects.forEach(sub=>{
-      if(Number(sub.grade_level)!==Number(student.grade_level))return;
-      const i=markValue(student.id,sub.id,"i"), ii=markValue(student.id,sub.id,"ii");
-      const total=(i==null||ii==null)?null:Number(i)+Number(ii);
-      row.subjectTotals.push({sub,i,ii,total});
-      if(total==null)row.complete=false;
-      else{row.grandTotal+=total;row.counted++;}
-    });
-    row.subjectCount=getSubjectsForGrade(student.grade_level).length;
-    row.average=(row.counted&&row.subjectCount)?row.grandTotal/(row.subjectCount*2):null;
-    row.passed=row.complete&&row.average>=50;
-    provisional.push(row);
-  });
-
-  const ranked=provisional.filter(r=>r.complete&&r.subjectCount>0).sort((a,b)=>b.average-a.average);
-  ranked.forEach((r,i)=>r.rank=i+1);
-  academicRows=provisional;
-
-  provisional.forEach((row,index)=>{
-    const tr=document.createElement("tr");
-    [index+1,row.student.full_name||"—",row.student.sex||"—",row.student.age??"—"].forEach((v,i)=>{
-      const td=document.createElement("td");td.textContent=String(v);if(i===1)td.className="student-name";tr.append(td);
-    });
-    uniqueSubjects.forEach(sub=>{
-      if(Number(sub.grade_level)!==Number(row.student.grade_level))return;
-      const item=row.subjectTotals.find(x=>x.sub.id===sub.id);
-      [["i",item?.i],["ii",item?.ii],["t",item?.total]].forEach(([kind,val])=>{
-        const td=document.createElement("td");
-        if(kind==="t"){td.textContent=val==null?"—":Number(val).toFixed(2);tr.append(td);return;}
-        const input=document.createElement("input");
-        input.className="mark-input";input.type="number";input.min="0";input.max="50";input.step="0.01";
-        input.value=val==null?"":val;
-        input.placeholder="—";
-        input.dataset.studentId=row.student.id;input.dataset.subjectId=sub.id;input.dataset.semester=kind;
-        input.addEventListener("change",saveAcademicMark);
-        td.append(input);tr.append(td);
-      });
-    });
-    [["Total mark",row.complete?row.grandTotal.toFixed(2):"—"],["Average",row.average==null?"—":row.average.toFixed(2)],["Rank",row.rank||"—"],["Result",row.complete?(row.passed?"PASSED":"FAILED"):"INCOMPLETE"]].forEach(([label,val])=>{
-      const td=document.createElement("td");td.textContent=val;
-      if(label==="Result")td.className=val==="PASSED"?"status-pass":val==="FAILED"?"status-fail":"";
-      tr.append(td);
-    });
-    body.append(tr);
-  });
-}
-
-async function saveAcademicMark(event){
-  const input=event.target;
-  const year=($("academicYearFilter").value||"2026").trim();
-  const studentId=input.dataset.studentId,subjectId=input.dataset.subjectId,semester=input.dataset.semester;
-  const value=input.value===""?null:Number(input.value);
-  if(value!==null&&(value<0||value>50)){input.value="";return;}
-  const existing=academicMarks.find(x=>x.student_id===studentId&&x.subject_id===subjectId&&x.academic_year===year);
-  const payload={student_id:studentId,subject_id:subjectId,academic_year:year,semester_i:existing?.semester_i??null,semester_ii:existing?.semester_ii??null};
-  payload[semester==="i"?"semester_i":"semester_ii"]=value;
-  const {data,error}=await client.from("academic_marks").upsert(payload,{onConflict:"student_id,subject_id,academic_year"}).select().single();
-  if(error){alert("Could not save mark: "+error.message);return;}
-  const idx=academicMarks.findIndex(x=>x.student_id===studentId&&x.subject_id===subjectId&&x.academic_year===year);
-  if(idx>=0)academicMarks[idx]=data;else academicMarks.push(data);
-  renderAcademicRoster();
-}
-
-$("academicGradeFilter").addEventListener("change",renderAcademicRoster);
-$("academicSectionFilter").addEventListener("change",renderAcademicRoster);
-$("academicYearFilter").addEventListener("change",loadAcademicRoster);
-$("academicRefreshButton").addEventListener("click",loadAcademicRoster);
+$("academicGradeFilter").addEventListener("change",renderAcademicRoster);$("academicSectionFilter").addEventListener("change",renderAcademicRoster);
+$("academicYearFilter").addEventListener("change",loadAcademicRoster);$("academicRefreshButton").addEventListener("click",loadAcademicRoster);
 $("academicPrintButton").addEventListener("click",()=>window.print());
 $("academicCsvButton").addEventListener("click",()=>{
-  const rows=[["No.","Full name","Sex","Age","Total mark","Average","Rank","Result"],...academicRows.map((r,i)=>[i+1,r.student.full_name,r.student.sex,r.student.age,r.complete?r.grandTotal.toFixed(2):"",r.average==null?"":r.average.toFixed(2),r.rank||"",r.complete?(r.passed?"PASSED":"FAILED"):"INCOMPLETE"])];
-  const csv="\uFEFF"+rows.map(x=>x.map(safeCsv).join(",")).join("\r\n");
-  const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob);
-  const a=document.createElement("a");a.href=url;a.download="CHELENQO_academic_roster.csv";document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
+  const rows=[["No.","Full name","Sex","Age","Total mark","Average","Rank","Result"],...academicRows.map((r,i)=>[i+1,r.student.full_name,r.student.sex,r.student.age,r.complete?r.grand.toFixed(2):"",r.average==null?"":r.average.toFixed(2),r.rank||"",r.complete?(r.passed?"PASSED":"FAILED"):"INCOMPLETE"])];
+  const blob=new Blob(["\uFEFF"+rows.map(x=>x.map(safeCsv).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="CHELENQO_academic_roster.csv";a.click();URL.revokeObjectURL(url)
 });
+
+function bootTurnstile(){
+  if(window.turnstile){renderLoginCaptcha();return}
+  setTimeout(bootTurnstile,300);
+}
 (async()=>{
-  if(window.location.hash.includes("type=recovery")){showRecoveryCard();return;}
-  renderLoginCaptcha();
+  if(window.location.hash.includes("type=recovery")){showRecoveryCard();return}
+  bootTurnstile();
   const {data}=await client.auth.getSession();
-  if(data.session?.user){try{await verifyAndShow(data.session.user)}catch(error){showLogin(error.message)}}
+  if(data.session?.user){try{await verifyAndShow(data.session.user)}catch(e){showLogin(e.message)}}
 })();
 </script>
 </body>
