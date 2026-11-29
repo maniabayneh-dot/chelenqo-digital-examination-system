@@ -74,7 +74,7 @@ textarea{min-height:190px;font-family:monospace;font-size:14px}.grid{display:gri
 <input id="studentIdInput" maxlength="40" required autocomplete="username" autocapitalize="characters" placeholder="CHS-09-0001">
 <label for="studentPasswordInput">Password</label>
 <input id="studentPasswordInput" type="password" required autocomplete="current-password">
-<div id="studentCaptcha" class="captcha-box" aria-label="Student CAPTCHA verification"></div>
+<div id="studentCaptcha" class="captcha-box cf-turnstile" data-sitekey="0x4AAAAAAGCCoGUVEAouz5uS" data-callback="onStudentCaptchaSuccess" data-expired-callback="onStudentCaptchaExpired" data-error-callback="onStudentCaptchaError" aria-label="Student CAPTCHA verification"></div>
 <button id="studentLoginButton" class="primary">Student sign in</button>
 <p id="studentLoginMessage" role="alert"></p>
 </form>
@@ -130,7 +130,7 @@ textarea{min-height:190px;font-family:monospace;font-size:14px}.grid{display:gri
 <input id="loginEmail" type="email" required autocomplete="username" placeholder="teacher@example.com">
 <label for="loginPassword">Password</label>
 <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Enter your password">
-<div id="staffCaptcha" class="captcha-box" aria-label="Staff CAPTCHA verification"></div>
+<div id="staffCaptcha" class="captcha-box cf-turnstile" data-sitekey="0x4AAAAAAGCCoGUVEAouz5uS" data-callback="onStaffCaptchaSuccess" data-expired-callback="onStaffCaptchaExpired" data-error-callback="onStaffCaptchaError" aria-label="Staff CAPTCHA verification"></div>
 <div>
 <button id="forgotPasswordButton" type="button" class="secondary">Forgot password?</button>
 </div>
@@ -458,8 +458,10 @@ function waitForTurnstile(kind,attempt=0){
 
 function initTurnstile(){
   if(window.turnstile){
-    renderCaptcha("student");
-    renderCaptcha("staff");
+    var loginPanel=document.getElementById("loginPanel");
+    if(loginPanel && !loginPanel.classList.contains("hidden")){
+      renderCaptcha("staff");
+    }
   }
 }
 
@@ -539,13 +541,9 @@ function resetCaptcha(kind){
 
   if(kind==="student"){
     studentCaptchaToken="";
-    if(studentCaptchaWidget!==null){
-      try{
-        window.turnstile.reset(
-          studentCaptchaWidget
-        );
-      }catch(e){}
-    }
+    try{
+      window.turnstile.reset();
+    }catch(e){}
   }else{
     staffCaptchaToken="";
     if(staffCaptchaWidget!==null){
@@ -559,8 +557,7 @@ function resetCaptcha(kind){
 }
 
 window.addEventListener("load",function(){
-  console.log("CHELENQO: page loaded; starting Turnstile.");
-  waitForTurnstile("student");
+  console.log("CHELENQO: page loaded; Turnstile auto-render enabled.");
   var loginPanel=document.getElementById("loginPanel");
   if(loginPanel && !loginPanel.classList.contains("hidden")){
     waitForTurnstile("staff");
