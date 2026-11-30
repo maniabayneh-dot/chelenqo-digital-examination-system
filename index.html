@@ -139,6 +139,7 @@ window.addEventListener("error",function(e){
 <form id="forgotPasswordForm">
 <label for="resetEmail">Email address</label>
 <input id="resetEmail" type="email" required autocomplete="email" placeholder="teacher@example.com">
+<div id="resetCaptcha" class="captcha-box" aria-label="Password reset CAPTCHA"></div>
 <button id="sendResetButton" type="submit" class="primary">Send reset email</button>
 <button id="backToLoginButton" type="button" class="secondary">Back to sign in</button>
 <p id="resetMessage" role="alert"></p>
@@ -323,8 +324,10 @@ const TURNSTILE_SITE_KEY="0x4AAAAAAGCCoGUVEAouz5uS";
 const AUTH_REDIRECT_URL="https://maniabayneh-dot.github.io/chelenqo-digital-examination-system/";
 let studentCaptchaWidget=null;
 let staffCaptchaWidget=null;
+let resetCaptchaWidget=null;
 let studentCaptchaToken="";
 let staffCaptchaToken="";
+let resetCaptchaToken="";
 
 function onStudentCaptchaSuccess(token){
   studentCaptchaToken=token||"";
@@ -346,22 +349,27 @@ function onStaffCaptchaError(code){
   console.error("CHELENQO: Staff Turnstile error:",code);
   showTurnstileFailure("staff",code);
 }
+function onResetCaptchaSuccess(token){resetCaptchaToken=token||"";message("resetMessage","Security verification complete. You can request a password reset.","success");}
+function onResetCaptchaExpired(){resetCaptchaToken="";}
+function onResetCaptchaError(code){resetCaptchaToken="";console.error("CHELENQO: Reset Turnstile error:",code);showTurnstileFailure("reset",code);}
 
 function captchaContainer(kind){
-  return document.getElementById(kind==="student"?"studentCaptcha":"staffCaptcha");
+  return document.getElementById(kind==="student"?"studentCaptcha":kind==="reset"?"resetCaptcha":"staffCaptcha");
 }
 function captchaPanel(kind){
-  return document.getElementById(kind==="student"?"studentPanel":"loginPanel");
+  return document.getElementById(kind==="student"?"studentPanel":kind==="reset"?"resetPanel":"loginPanel");
 }
 function captchaWidget(kind){
-  return kind==="student"?studentCaptchaWidget:staffCaptchaWidget;
+  return kind==="student"?studentCaptchaWidget:kind==="reset"?resetCaptchaWidget:staffCaptchaWidget;
 }
 function setCaptchaWidget(kind,widget){
   if(kind==="student")studentCaptchaWidget=widget;
+  else if(kind==="reset")resetCaptchaWidget=widget;
   else staffCaptchaWidget=widget;
 }
 function clearCaptchaToken(kind){
   if(kind==="student")studentCaptchaToken="";
+  else if(kind==="reset")resetCaptchaToken="";
   else staffCaptchaToken="";
 }
 
@@ -390,14 +398,17 @@ function renderCaptcha(kind){
         "refresh-expired":"auto",
         callback:function(token){
           if(kind==="student")onStudentCaptchaSuccess(token);
+          else if(kind==="reset")onResetCaptchaSuccess(token);
           else onStaffCaptchaSuccess(token);
         },
         "expired-callback":function(){
           if(kind==="student")onStudentCaptchaExpired();
+          else if(kind==="reset")onResetCaptchaExpired();
           else onStaffCaptchaExpired();
         },
         "error-callback":function(code){
           if(kind==="student")onStudentCaptchaError(code);
+          else if(kind==="reset")onResetCaptchaError(code);
           else onStaffCaptchaError(code);
         }
       });
@@ -447,12 +458,16 @@ function initTurnstile(){
   if(loginPanel&&!loginPanel.classList.contains("hidden")){
     rendered=renderCaptcha("staff")||rendered;
   }
+  const resetPanel=document.getElementById("resetPanel");
+  if(resetPanel&&!resetPanel.classList.contains("hidden")){
+    rendered=renderCaptcha("reset")||rendered;
+  }
   return rendered;
 }
 
 function showTurnstileFailure(kind,code){
-  const target=kind==="student"?"studentCaptcha":"staffCaptcha";
-  const messageId=kind==="student"?"studentLoginMessage":"loginMessage";
+  const target=kind==="student"?"studentCaptcha":kind==="reset"?"resetCaptcha":"staffCaptcha";
+  const messageId=kind==="student"?"studentLoginMessage":kind==="reset"?"resetMessage":"loginMessage";
   const el=document.getElementById(target);
   if(!el)return;
 
@@ -520,6 +535,7 @@ function openLoginPanel(){
 
 function openResetPanel(){
   showPanel("resetPanel");
+  waitForTurnstile("reset");
   const email=document.getElementById("loginEmail");
   const resetEmail=document.getElementById("resetEmail");
   if(resetEmail&&email&&email.value.trim())resetEmail.value=email.value.trim();
@@ -539,7 +555,10 @@ $("forgotPasswordForm").addEventListener("submit",async e=>{
  button.disabled=true;
  try{
   const redirectUrl=AUTH_REDIRECT_URL;
-  const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:redirectUrl});
+  if(!resetCaptchaToken){waitForTurnstile("reset");throw Error("Complete the Cloudflare verification before requesting a password reset.");}
+  const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:redirectUrl,captchaToken:resetCaptchaToken});
+  resetCaptchaToken="";
+  if(resetCaptchaWidget!==null&&window.turnstile){try{window.turnstile.reset(resetCaptchaWidget)}catch(e){}}
   if(error)throw error;
   message("resetMessage","If this email belongs to a CHELENQO account, a password-reset email has been sent. Check your inbox and spam folder.","success");
  }catch(err){
