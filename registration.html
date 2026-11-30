@@ -52,6 +52,8 @@ const SUPABASE_KEY="sb_publishable_fV-728OBBlzFUn3QVu3oDA_K7rQBzCw";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const TURNSTILE_SITE_KEY="0x4AAAAAAGCCoGUVEAouz5uS";
 let adminCaptchaToken="",adminCaptchaWidget=null;
+const $=id=>document.getElementById(id);
+const say=(id,t,ok=false)=>{$(id).textContent=t;$(id).className=ok?"success":"error";};
 function renderAdminCaptcha(attempt=0){
  if(adminCaptchaWidget!==null)return;
  if(window.turnstile&&typeof window.turnstile.render==="function"){
@@ -64,8 +66,7 @@ function renderAdminCaptcha(attempt=0){
 }
 window.addEventListener("load",()=>renderAdminCaptcha());
 $("retryAdminCaptcha").addEventListener("click",()=>{if(adminCaptchaWidget!==null&&window.turnstile){try{window.turnstile.remove(adminCaptchaWidget)}catch(e){}adminCaptchaWidget=null;}adminCaptchaToken="";$("adminCaptcha").replaceChildren();$("adminCaptchaStatus").textContent="Retrying CAPTCHA…";renderAdminCaptcha();});
-const $=id=>document.getElementById(id);
-const say=(id,t,ok=false)=>{$(id).textContent=t;$(id).className=ok?"success":"error";};
+
 $("grade").addEventListener("change",()=>{
  const g=Number($("grade").value),s=$("stream");s.innerHTML="";
  const opts=g<=10?["General"]:["Natural Science","Social Science"];
