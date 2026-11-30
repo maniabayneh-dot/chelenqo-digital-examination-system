@@ -170,23 +170,77 @@ function recoveryRedirectUrl(){return window.location.origin+window.location.pat
 
 function renderLoginCaptcha(attempt=0){
   if(loginCaptchaWidget!==null)return;
-  if(window.turnstile&&typeof window.turnstile.render==="function"){
-    try{loginCaptchaWidget=window.turnstile.render("#loginCaptcha",{sitekey:TURNSTILE_SITE_KEY,theme:"auto",callback:onLoginCaptchaSuccess,"expired-callback":onLoginCaptchaExpired,"error-callback":onLoginCaptchaError,"timeout-callback":onLoginCaptchaExpired});$("loginCaptchaStatus").textContent="Complete the security check before signing in.";}
-    catch(e){$("loginCaptchaStatus").textContent="Could not render CAPTCHA: "+e.message;}
+  if(!window.turnstile||typeof window.turnstile.render!=="function"){
+    if(attempt>=80){
+      $("loginCaptchaStatus").textContent="Cloudflare security verification could not be loaded. Check the site key/hostname and refresh.";
+      return;
+    }
+    setTimeout(()=>renderLoginCaptcha(attempt+1),250);
     return;
   }
-  if(attempt>=40){$("loginCaptchaStatus").textContent="Cloudflare did not load. Check network/site key and retry.";return;}
-  setTimeout(()=>renderLoginCaptcha(attempt+1),250);
+  const renderNow=()=>{
+    if(loginCaptchaWidget!==null)return;
+    const box=$("loginCaptcha");
+    box.innerHTML="";
+    try{
+      loginCaptchaWidget=window.turnstile.render(box,{
+        sitekey:TURNSTILE_SITE_KEY,
+        theme:"auto",
+        size:"normal",
+        appearance:"always",
+        execution:"render",
+        retry:"auto",
+        "retry-interval":8000,
+        "refresh-expired":"auto",
+        callback:onLoginCaptchaSuccess,
+        "expired-callback":onLoginCaptchaExpired,
+        "error-callback":onLoginCaptchaError
+      });
+      $("loginCaptchaStatus").textContent="Complete the Cloudflare security check before signing in.";
+    }catch(e){
+      loginCaptchaWidget=null;
+      $("loginCaptchaStatus").textContent="Could not render Cloudflare verification. Tap Retry security check.";
+    }
+  };
+  if(typeof window.turnstile.ready==="function") window.turnstile.ready(renderNow);
+  else renderNow();
 }
 function renderResetCaptcha(attempt=0){
   if(resetCaptchaWidget!==null)return;
-  if(window.turnstile&&typeof window.turnstile.render==="function"){
-    try{resetCaptchaWidget=window.turnstile.render("#resetCaptcha",{sitekey:TURNSTILE_SITE_KEY,theme:"auto",callback:onResetCaptchaSuccess,"expired-callback":onResetCaptchaExpired,"error-callback":onResetCaptchaError,"timeout-callback":onResetCaptchaExpired});$("resetCaptchaStatus").textContent="Complete the security check before requesting reset.";}
-    catch(e){$("resetCaptchaStatus").textContent="Could not render CAPTCHA: "+e.message;}
+  if(!window.turnstile||typeof window.turnstile.render!=="function"){
+    if(attempt>=80){
+      $("resetCaptchaStatus").textContent="Cloudflare security verification could not be loaded. Refresh and try again.";
+      return;
+    }
+    setTimeout(()=>renderResetCaptcha(attempt+1),250);
     return;
   }
-  if(attempt>=40){$("resetCaptchaStatus").textContent="Cloudflare did not load. Check network/site key and retry.";return;}
-  setTimeout(()=>renderResetCaptcha(attempt+1),250);
+  const renderNow=()=>{
+    if(resetCaptchaWidget!==null)return;
+    const box=$("resetCaptcha");
+    box.innerHTML="";
+    try{
+      resetCaptchaWidget=window.turnstile.render(box,{
+        sitekey:TURNSTILE_SITE_KEY,
+        theme:"auto",
+        size:"normal",
+        appearance:"always",
+        execution:"render",
+        retry:"auto",
+        "retry-interval":8000,
+        "refresh-expired":"auto",
+        callback:onResetCaptchaSuccess,
+        "expired-callback":onResetCaptchaExpired,
+        "error-callback":onResetCaptchaError
+      });
+      $("resetCaptchaStatus").textContent="Complete the Cloudflare security check before requesting reset.";
+    }catch(e){
+      resetCaptchaWidget=null;
+      $("resetCaptchaStatus").textContent="Could not render Cloudflare verification. Tap Retry security check.";
+    }
+  };
+  if(typeof window.turnstile.ready==="function") window.turnstile.ready(renderNow);
+  else renderNow();
 }
 $("retryLoginCaptcha").addEventListener("click",()=>{if(loginCaptchaWidget!==null&&window.turnstile){try{window.turnstile.remove(loginCaptchaWidget)}catch(e){}loginCaptchaWidget=null;}renderLoginCaptcha();});
 $("retryResetCaptcha").addEventListener("click",()=>{if(resetCaptchaWidget!==null&&window.turnstile){try{window.turnstile.remove(resetCaptchaWidget)}catch(e){}resetCaptchaWidget=null;}renderResetCaptcha();});
@@ -383,8 +437,8 @@ $("academicCsvButton").addEventListener("click",()=>{
 });
 
 function bootTurnstile(){
-  if(window.turnstile){
-    renderLoginCaptcha();
+  if(window.turnstile&&typeof window.turnstile.ready==="function"){
+    window.turnstile.ready(()=>renderLoginCaptcha());
     return;
   }
   let tries=0;
