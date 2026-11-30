@@ -25,141 +25,111 @@ footer{text-align:center;color:var(--muted);padding:20px;font-size:13px}
 @media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.filters,.academic-controls{grid-template-columns:1fr}}
 @media print{body{background:#fff}header{background:#fff;color:#000;padding:8px}main{max-width:none;margin:0;padding:0}.no-print,#loginCard,footer{display:none!important}.card{box-shadow:none;padding:8px;margin:0}.tablewrap{overflow:visible}table{min-width:0}input{border:0} }
 </style>
-<link rel="preconnect" href="https://challenges.cloudflare.com">
 <script>
-window.__CHELENQO_TURNSTILE_SCRIPT_ERROR=false;
-window.__CHELENQO_TURNSTILE_LOADED=false;
-window.addEventListener("error",function(e){
-  if(e && e.target && e.target.src && e.target.src.indexOf("challenges.cloudflare.com/turnstile")!==-1){
-    window.__CHELENQO_TURNSTILE_SCRIPT_ERROR=true;
-    console.error("CHELENQO: Cloudflare Turnstile script failed to load.",e.message||"script-error");
+function chelenqoTurnstileLoaded(){
+  window.__CHELENQO_TURNSTILE_LOADED=true;
+  if(typeof bootTurnstile==="function") }
+$("loginCaptchaStatus").textContent="Complete the Cloudflare security check before signing in.";
+    }catch(e){
+      loginCaptchaWidget=null;
+      $("loginCaptchaStatus").textContent="Could not render Cloudflare verification. Tap Retry security check.";
+    }
+  };
+  if(typeof window.turnstile.ready==="function") window.turnstile.ready(renderNow);
+  else renderNow();
+}
+function renderResetCaptcha(attempt=0){
+  if(resetCaptchaWidget!==null)return;
+  if(!window.turnstile||typeof window.turnstile.render!=="function"){
+    if(attempt>=120){
+      $("resetCaptchaStatus").textContent=window.__CHELENQO_TURNSTILE_SCRIPT_ERROR
+        ?"Cloudflare security verification script failed to load. Check the Turnstile hostname/site key and refresh."
+        :"Cloudflare security verification is still loading. Tap Retry security check.";
+      return;
+    }
+    setTimeout(()=>renderResetCaptcha(attempt+1),250);
+    return;
   }
-},true);
-</script>
-<script
-  src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=chelenqoTurnstileLoaded"
-  async defer onerror="window.__CHELENQO_TURNSTILE_SCRIPT_ERROR=true">
-</script>
-</head>
-<body>
-<header><h1>CHELENQO SECONDARY SCHOOL</h1><p>Student Roster Management</p></header>
-<main>
-<section id="loginCard" class="card">
-<h2>Administrator Sign In</h2>
-<p class="muted">Sign in with your existing CHELENQO administrator email and password.</p>
-<form id="loginForm">
-<label for="email">Administrator email</label><input id="email" type="email" autocomplete="username" required>
-<label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
-
-<button id="loginButton" type="submit" style="width:100%;margin-top:18px">Sign in</button>
-</form>
-<p id="loginMessage" class="message" role="alert" aria-live="polite"></p>
-<a id="forgotPasswordLink" href="#" class="muted" style="display:inline-block;margin-top:8px;text-decoration:underline">Forgot password?</a>
-<br><a href="index.html" class="muted">Return to student login</a>
-</section>
-
-<section id="resetCard" class="card hidden">
-<h2>Reset Administrator Password</h2>
-<p class="muted">Enter your administrator email. We will send a password-reset link to that email address.</p>
-<form id="forgotPasswordForm">
-<label for="resetEmail">Administrator email</label><input id="resetEmail" type="email" autocomplete="email" required>
-
-<button id="sendResetButton" type="submit" style="width:100%;margin-top:12px">Send reset email</button>
-</form>
-<p id="resetRequestMessage" class="message" role="alert" aria-live="polite"></p>
-<a id="backToLoginLink" href="#" class="muted">Back to administrator sign in</a>
-</section>
-
-<section id="recoveryCard" class="card hidden">
-<h2>Set New Administrator Password</h2>
-<p class="muted">Choose a new password for your CHELENQO administrator account.</p>
-<form id="recoveryForm">
-<label for="newAdminPassword">New password</label><input id="newAdminPassword" type="password" minlength="8" autocomplete="new-password" required>
-<label for="confirmAdminPassword">Confirm new password</label><input id="confirmAdminPassword" type="password" minlength="8" autocomplete="new-password" required>
-<button id="updatePasswordButton" type="submit" style="width:100%;margin-top:12px">Update password</button>
-</form>
-<p id="recoveryMessage" class="message" role="alert" aria-live="polite"></p>
-</section>
-
-<section id="rosterCard" class="hidden">
-<div class="card no-print">
-<div class="topline"><div><h2>Student Roster</h2><p id="adminName" class="muted"></p></div>
-<div class="actions"><button id="refreshButton" type="button">Refresh</button><button id="printButton" type="button" class="secondary">Print roster</button><button id="csvButton" type="button" class="secondary">Export CSV</button><button id="resetPasswordButton" type="button">Reset student password</button><button id="signOutButton" type="button" class="danger">Sign out</button></div></div>
-<div class="grid">
-<div class="stats"><strong id="totalCount">0</strong><span>Total students</span></div>
-<div class="stats"><strong id="grade9Count">0</strong><span>Grade 9</span></div>
-<div class="stats"><strong id="grade10Count">0</strong><span>Grade 10</span></div>
-<div class="stats"><strong id="grade11Count">0</strong><span>Grade 11</span></div>
-</div>
-<p class="muted" style="margin-bottom:0">Grade 12 students: <strong id="grade12Count">0</strong></p>
-<div class="filters">
-<div><label for="searchInput">Search name or student ID</label><input id="searchInput" type="search" placeholder="Type a name or ID"></div>
-<div><label for="gradeFilter">Grade</label><select id="gradeFilter"><option value="">All grades</option><option>9</option><option>10</option><option>11</option><option>12</option></select></div>
-<div><label for="sectionFilter">Section</label><select id="sectionFilter"><option value="">All sections</option></select></div>
-</div>
-<p id="statusMessage" class="muted" aria-live="polite">Loading roster...</p>
-<div id="resetPasswordCard" class="card hidden" style="margin-top:18px">
-<h2>Reset Student Password</h2><p class="muted">Enter the student ID. The system will generate a new temporary password.</p>
-<label for="resetStudentId">Student ID</label><input id="resetStudentId" maxlength="40" placeholder="CHS-12-0023" autocapitalize="characters">
-<button id="confirmResetPasswordButton" type="button">Generate temporary password</button>
-<p id="resetPasswordMessage" class="message" role="alert" aria-live="polite"></p>
-<div id="temporaryPasswordResult" class="hidden" style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:14px;margin-top:12px">
-<strong>Temporary password</strong><p id="temporaryPasswordText" style="font-size:20px;letter-spacing:1px"></p><p id="temporaryPasswordStudent" class="muted"></p>
-<button id="copyTemporaryPasswordButton" type="button">Copy temporary password</button>
-</div>
-</div>
-</div>
-<div class="card"><div class="topline"><h2>Registered Students</h2><span id="visibleCount" class="muted"></span></div>
-<div class="tablewrap"><table><thead><tr><th>No.</th><th>Student ID</th><th>Full name</th><th>Grade</th><th>Section</th><th>Stream</th></tr></thead><tbody id="rosterBody"></tbody></table></div>
-</div>
-</section>
-
-<section id="academicCard" class="card hidden">
-<div class="topline"><div><h2>Academic Roster</h2><p class="muted">Enter Semester I and Semester II marks. Totals, averages, ranks and pass/fail status are calculated automatically.</p></div>
-<div class="actions no-print"><button id="academicRefreshButton" type="button">Refresh academic roster</button><button id="academicPrintButton" type="button" class="secondary">Print academic roster</button><button id="academicCsvButton" type="button" class="secondary">Export CSV</button></div></div>
-<div class="academic-controls no-print">
-<div><label for="academicYearFilter">Academic year</label><input id="academicYearFilter" value="2026"></div>
-<div><label for="academicGradeFilter">Grade</label><select id="academicGradeFilter"><option value="">All grades</option><option>9</option><option>10</option><option>11</option><option>12</option></select></div>
-<div><label for="academicSectionFilter">Section</label><select id="academicSectionFilter"><option value="">All sections</option></select></div>
-</div>
-<p class="academic-note">Pass mark: 50%. Blank marks are incomplete.</p>
-<p id="academicStatus" class="muted" aria-live="polite">Loading academic roster...</p>
-<div class="academic-wrap"><table class="academic-table"><thead id="academicHead"></thead><tbody id="academicBody"></tbody></table></div>
-</section>
-</main>
-<footer>© 2026 Chelenqo Secondary School</footer>
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>
-"use strict";
-
-const SUPABASE_URL="https://yqwbdpsbtugunmtbvito.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY="sb_publishable_fV-728OBBlzFUn3QVu3oDA_K7rQBzCw";
-let allStudents=[],visibleStudents=[];
-let academicStudents=[],academicSubjects=[],academicMarks=[],academicRows=[];
-
-function setMessage(id,text,success=false){
-  const el=$(id); el.textContent=text; el.className=success?"message success":"message";
+  const renderNow=()=>{
+    if(resetCaptchaWidget!==null)return;
+    const box=$("resetCaptcha");
+    box.innerHTML="";
+    try{
+      resetCaptchaWidget=window.turnstile.render(box,{
+        sitekey:TURNSTILE_SITE_KEY,
+        theme:"auto",
+        size:"normal",
+        appearance:"always",
+        execution:"render",
+        retry:"auto",
+        "retry-interval":8000,
+        "refresh-expired":"auto",
+        callback:onResetCaptchaSuccess,
+        "expired-callback":onResetCaptchaExpired,
+        "error-callback":onResetCaptchaError
+      });
+      $("resetCaptchaStatus").textContent="Complete the Cloudflare security check before requesting reset.";
+    }catch(e){
+      resetCaptchaWidget=null;
+      $("resetCaptchaStatus").textContent="Could not render Cloudflare verification. Tap Retry security check.";
+    }
+  };
+  if(typeof window.turnstile.ready==="function") window.turnstile.ready(renderNow);
+  else renderNow();
 }
-function showLogin(message=""){
-  $("loginCard").classList.remove("hidden");$("resetCard").classList.add("hidden");$("recoveryCard").classList.add("hidden");
-  $("rosterCard").classList.add("hidden");$("academicCard").classList.add("hidden");
-  setMessage("loginMessage",message,false);
+$("retryLoginCaptcha").addEventListener("click",()=>{if(loginCaptchaWidget!==null&&window.turnstile){try{window.turnstile.remove(loginCaptchaWidget)}catch(e){}loginCaptchaWidget=null;}});
+$("retryResetCaptcha").addEventListener("click",()=>{if(resetCaptchaWidget!==null&&window.turnstile){try{window.turnstile.remove(resetCaptchaWidget)}catch(e){}resetCaptchaWidget=null;}});
+function resetLoginCaptcha(){
+  loginCaptchaToken="";
+  if(window.turnstile&&loginCaptchaWidget!==null){
+    try{window.turnstile.reset(loginCaptchaWidget)}catch(e){}
   }
-function showResetCard(){
-  $("loginCard").classList.add("hidden");$("recoveryCard").classList.add("hidden");$("rosterCard").classList.add("hidden");$("academicCard").classList.add("hidden");
-  $("resetCard").classList.remove("hidden");}
-function showRecoveryCard(){
-  $("loginCard").classList.add("hidden");$("resetCard").classList.add("hidden");$("rosterCard").classList.add("hidden");$("academicCard").classList.add("hidden");
-  $("recoveryCard").classList.remove("hidden");
 }
-function showRoster(){
-  $("loginCard").classList.add("hidden");$("resetCard").classList.add("hidden");$("recoveryCard").classList.add("hidden");
-  $("rosterCard").classList.remove("hidden");$("academicCard").classList.remove("hidden");
+function resetResetCaptcha(){
+  resetCaptchaToken="";
+  if(window.turnstile&&resetCaptchaWidget!==null){
+    try{window.turnstile.reset(resetCaptchaWidget)}catch(e){}
+  }
 }
-function recoveryRedirectUrl(){return window.location.origin+window.location.pathname}
 
-body.append(tr)});
+
+
+async function verifyAndShow(user){
+  if(!user?.id)throw new Error("No authenticated user was found.");
+  const {data:profile,error}=await client.from("profiles").select("full_name,role,school_id").eq("id",user.id).maybeSingle();
+  if(error)throw new Error("Administrator profile could not be read: "+error.message);
+  if(!profile){await client.auth.signOut();throw new Error("Your account has no CHELENQO profile.");}
+  if(profile.role!=="admin"){await client.auth.signOut();throw new Error("This account is not an administrator.");}
+  if(profile.school_id!==REQUIRED_SCHOOL_ID){await client.auth.signOut();throw new Error("This administrator is not assigned to CHELENQO.");}
+  $("adminName").textContent="Signed in as "+(profile.full_name||user.email||"Administrator");
+  showRoster();await loadRoster();await loadAcademicRoster();
+}
+
+async function loadRoster(){
+  $("statusMessage").textContent="Loading student records...";$("refreshButton").disabled=true;
+  try{
+    const {data,error}=await client.from("profiles").select("student_code,full_name,grade_level,section,stream")
+      .eq("role","student").eq("school_id",REQUIRED_SCHOOL_ID).order("grade_level").order("section").order("full_name");
+    if(error)throw error;
+    allStudents=data||[];updateStats();updateSectionOptions();renderRoster();$("statusMessage").textContent="Roster loaded successfully.";
+  }catch(e){$("statusMessage").textContent="Could not load roster: "+e.message;$("rosterBody").innerHTML="<tr><td colspan='6'>Roster could not be loaded.</td></tr>";}
+  finally{$("refreshButton").disabled=false}
+}
+function updateStats(){
+  $("totalCount").textContent=allStudents.length;
+  [9,10,11].forEach(g=>$("grade"+g+"Count").textContent=allStudents.filter(s=>Number(s.grade_level)===g).length);
+  $("grade12Count").textContent=allStudents.filter(s=>Number(s.grade_level)===12).length;
+}
+function updateSectionOptions(){
+  const s=$("sectionFilter"),cur=s.value,sections=[...new Set(allStudents.map(x=>x.section).filter(Boolean))].sort();
+  s.replaceChildren(new Option("All sections",""));sections.forEach(x=>s.add(new Option(x,x)));if(sections.includes(cur))s.value=cur;
+}
+function renderRoster(){
+  const term=$("searchInput").value.trim().toLowerCase(),grade=$("gradeFilter").value,section=$("sectionFilter").value;
+  visibleStudents=allStudents.filter(s=>(!grade||String(s.grade_level)===grade)&&(!section||s.section===section)&&(!term||[s.student_code,s.full_name].some(v=>String(v||"").toLowerCase().includes(term))));
+  $("visibleCount").textContent=visibleStudents.length+" shown";const body=$("rosterBody");body.replaceChildren();
+  if(!visibleStudents.length){body.innerHTML="<tr><td colspan='6'>No students match these filters.</td></tr>";return}
+  visibleStudents.forEach((s,i)=>{const tr=document.createElement("tr");[i+1,s.student_code||"—",s.full_name||"—",s.grade_level??"—",s.section||"—",s.stream||"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.append(td)});body.append(tr)});
 }
 function safeCsv(v){let s=String(v??"");if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}
 function exportCsv(){
@@ -172,21 +142,21 @@ $("loginForm").addEventListener("submit",async e=>{
   e.preventDefault();const b=$("loginButton");b.disabled=true;b.textContent="Signing in...";
   try{
     if(!loginCaptchaToken)throw new Error("Please complete the Cloudflare security verification first.");
-    const {data,error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value,options:{captchaToken:loginCaptchaToken}});
+    const {data,error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
     if(error)throw new Error(error.message);
     await verifyAndShow(data.user);
   }catch(err){showLogin(err.message||"Sign-in failed.");}
-  finally{b.disabled=false;b.textContent="Sign in";resetLoginCaptcha();}
+  finally{b.disabled=false;b.textContent="Sign in";}
 });
 
 $("forgotPasswordLink").addEventListener("click",e=>{e.preventDefault();$("resetEmail").value=$("email").value.trim();showResetCard()});
-$("backToLoginLink").addEventListener("click",e=>{e.preventDefault();resetResetCaptcha();showLogin("");$("email").focus()});
+$("backToLoginLink").addEventListener("click",e=>{e.preventDefault();showLogin("");$("email").focus()});
 
 $("forgotPasswordForm").addEventListener("submit",async e=>{
   e.preventDefault();const b=$("sendResetButton");b.disabled=true;b.textContent="Sending...";
   try{
     if(!resetCaptchaToken)throw new Error("Please complete the Cloudflare security verification first.");
-    const {error}=await client.auth.resetPasswordForEmail($("resetEmail").value.trim(),{redirectTo:recoveryRedirectUrl(),captchaToken:resetCaptchaToken});
+    const {error}=await client.auth.resetPasswordForEmail($("resetEmail").value.trim(),{redirectTo:recoveryRedirectUrl()});
     if(error)throw error;
     setMessage("resetRequestMessage","If this administrator email is registered, a password-reset email has been sent.",true);
   }catch(err){setMessage("resetRequestMessage",err.message||"Could not send the reset email.");}
@@ -309,7 +279,6 @@ window.addEventListener("load",function(){
 
 (async()=>{
   if(window.location.hash.includes("type=recovery")){showRecoveryCard();return}
-  bootTurnstile();
   const {data}=await client.auth.getSession();
   if(data.session?.user){try{await verifyAndShow(data.session.user)}catch(e){showLogin(e.message)}}
 })();
