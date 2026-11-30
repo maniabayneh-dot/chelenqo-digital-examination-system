@@ -40,7 +40,7 @@ footer{text-align:center;color:var(--muted);padding:20px;font-size:13px}
 <label for="email">Administrator email</label><input id="email" type="email" autocomplete="username" required>
 <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
 <div id="loginCaptcha" style="margin:12px 0;min-height:65px"></div>
-<p id="loginCaptchaStatus" class="muted" style="font-size:13px;margin:4px 0 10px">Loading Cloudflare security verification...</p>
+<p id="loginCaptchaStatus" class="muted" style="font-size:13px;margin:4px 0 10px">Loading Cloudflare security verification...</p><button id="retryLoginCaptcha" type="button" class="secondary">Retry security check</button>
 <button id="loginButton" type="submit" style="width:100%;margin-top:18px">Sign in</button>
 </form>
 <p id="loginMessage" class="message" role="alert" aria-live="polite"></p>
@@ -54,7 +54,7 @@ footer{text-align:center;color:var(--muted);padding:20px;font-size:13px}
 <form id="forgotPasswordForm">
 <label for="resetEmail">Administrator email</label><input id="resetEmail" type="email" autocomplete="email" required>
 <div id="resetCaptcha" style="margin:12px 0;min-height:65px"></div>
-<p id="resetCaptchaStatus" class="muted" style="font-size:13px;margin:4px 0 10px">Loading Cloudflare security verification...</p>
+<p id="resetCaptchaStatus" class="muted" style="font-size:13px;margin:4px 0 10px">Loading Cloudflare security verification...</p><button id="retryResetCaptcha" type="button" class="secondary">Retry security check</button>
 <button id="sendResetButton" type="submit" style="width:100%;margin-top:12px">Send reset email</button>
 </form>
 <p id="resetRequestMessage" class="message" role="alert" aria-live="polite"></p>
@@ -168,30 +168,28 @@ function showRoster(){
 }
 function recoveryRedirectUrl(){return window.location.origin+window.location.pathname}
 
-function renderLoginCaptcha(){
-  if(!window.turnstile) return;
-  if(loginCaptchaWidget===null){
-    loginCaptchaWidget=window.turnstile.render("#loginCaptcha",{
-      sitekey:TURNSTILE_SITE_KEY,
-      callback:onLoginCaptchaSuccess,
-      "expired-callback":onLoginCaptchaExpired,
-      "error-callback":onLoginCaptchaError,
-      "timeout-callback":onLoginCaptchaExpired
-    });
+function renderLoginCaptcha(attempt=0){
+  if(loginCaptchaWidget!==null)return;
+  if(window.turnstile&&typeof window.turnstile.render==="function"){
+    try{loginCaptchaWidget=window.turnstile.render("#loginCaptcha",{sitekey:TURNSTILE_SITE_KEY,theme:"auto",callback:onLoginCaptchaSuccess,"expired-callback":onLoginCaptchaExpired,"error-callback":onLoginCaptchaError,"timeout-callback":onLoginCaptchaExpired});$("loginCaptchaStatus").textContent="Complete the security check before signing in.";}
+    catch(e){$("loginCaptchaStatus").textContent="Could not render CAPTCHA: "+e.message;}
+    return;
   }
+  if(attempt>=40){$("loginCaptchaStatus").textContent="Cloudflare did not load. Check network/site key and retry.";return;}
+  setTimeout(()=>renderLoginCaptcha(attempt+1),250);
 }
-function renderResetCaptcha(){
-  if(!window.turnstile) return;
-  if(resetCaptchaWidget===null){
-    resetCaptchaWidget=window.turnstile.render("#resetCaptcha",{
-      sitekey:TURNSTILE_SITE_KEY,
-      callback:onResetCaptchaSuccess,
-      "expired-callback":onResetCaptchaExpired,
-      "error-callback":onResetCaptchaError,
-      "timeout-callback":onResetCaptchaExpired
-    });
+function renderResetCaptcha(attempt=0){
+  if(resetCaptchaWidget!==null)return;
+  if(window.turnstile&&typeof window.turnstile.render==="function"){
+    try{resetCaptchaWidget=window.turnstile.render("#resetCaptcha",{sitekey:TURNSTILE_SITE_KEY,theme:"auto",callback:onResetCaptchaSuccess,"expired-callback":onResetCaptchaExpired,"error-callback":onResetCaptchaError,"timeout-callback":onResetCaptchaExpired});$("resetCaptchaStatus").textContent="Complete the security check before requesting reset.";}
+    catch(e){$("resetCaptchaStatus").textContent="Could not render CAPTCHA: "+e.message;}
+    return;
   }
+  if(attempt>=40){$("resetCaptchaStatus").textContent="Cloudflare did not load. Check network/site key and retry.";return;}
+  setTimeout(()=>renderResetCaptcha(attempt+1),250);
 }
+$("retryLoginCaptcha").addEventListener("click",()=>{if(loginCaptchaWidget!==null&&window.turnstile){try{window.turnstile.remove(loginCaptchaWidget)}catch(e){}loginCaptchaWidget=null;}renderLoginCaptcha();});
+$("retryResetCaptcha").addEventListener("click",()=>{if(resetCaptchaWidget!==null&&window.turnstile){try{window.turnstile.remove(resetCaptchaWidget)}catch(e){}resetCaptchaWidget=null;}renderResetCaptcha();});
 function resetLoginCaptcha(){
   loginCaptchaToken="";
   if(window.turnstile&&loginCaptchaWidget!==null){
