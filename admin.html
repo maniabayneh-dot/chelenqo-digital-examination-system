@@ -29,6 +29,10 @@ footer{text-align:center;color:var(--muted);padding:20px;font-size:13px}
 <script>
 window.__CHELENQO_TURNSTILE_SCRIPT_ERROR=false;
 window.__CHELENQO_TURNSTILE_LOADED=false;
+function chelenqoTurnstileLoaded(){
+  window.__CHELENQO_TURNSTILE_LOADED=true;
+  if(typeof bootTurnstile==="function") bootTurnstile();
+}
 window.addEventListener("error",function(e){
   if(e && e.target && e.target.src && e.target.src.indexOf("challenges.cloudflare.com/turnstile")!==-1){
     window.__CHELENQO_TURNSTILE_SCRIPT_ERROR=true;
@@ -37,10 +41,8 @@ window.addEventListener("error",function(e){
 },true);
 </script>
 <script
-  src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
-  defer
-  onload="window.__CHELENQO_TURNSTILE_LOADED=true"
-  onerror="window.__CHELENQO_TURNSTILE_SCRIPT_ERROR=true">
+  src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=chelenqoTurnstileLoaded"
+  async defer onerror="window.__CHELENQO_TURNSTILE_SCRIPT_ERROR=true">
 </script>
 </head>
 <body>
@@ -466,10 +468,8 @@ $("academicCsvButton").addEventListener("click",()=>{
 function bootTurnstile(){
   renderLoginCaptcha();
 }
-document.addEventListener("DOMContentLoaded",function(){
-  bootTurnstile();
-  setTimeout(bootTurnstile,500);
-  setTimeout(bootTurnstile,1500);
+window.addEventListener("load",function(){
+  setTimeout(function(){renderLoginCaptcha();},100);
 });
 
 (async()=>{
