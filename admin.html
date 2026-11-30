@@ -29,10 +29,6 @@ footer{text-align:center;color:var(--muted);padding:20px;font-size:13px}
 <script>
 window.__CHELENQO_TURNSTILE_SCRIPT_ERROR=false;
 window.__CHELENQO_TURNSTILE_LOADED=false;
-function chelenqoTurnstileLoaded(){
-  window.__CHELENQO_TURNSTILE_LOADED=true;
-  if(typeof bootTurnstile==="function") bootTurnstile();
-}
 window.addEventListener("error",function(e){
   if(e && e.target && e.target.src && e.target.src.indexOf("challenges.cloudflare.com/turnstile")!==-1){
     window.__CHELENQO_TURNSTILE_SCRIPT_ERROR=true;
@@ -54,8 +50,7 @@ window.addEventListener("error",function(e){
 <form id="loginForm">
 <label for="email">Administrator email</label><input id="email" type="email" autocomplete="username" required>
 <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
-<div id="loginCaptcha" style="margin:12px 0;min-height:65px"></div>
-<p id="loginCaptchaStatus" class="muted" style="font-size:13px;margin:4px 0 10px">Loading Cloudflare security verification...</p><button id="retryLoginCaptcha" type="button" class="secondary">Retry security check</button>
+
 <button id="loginButton" type="submit" style="width:100%;margin-top:18px">Sign in</button>
 </form>
 <p id="loginMessage" class="message" role="alert" aria-live="polite"></p>
@@ -68,8 +63,7 @@ window.addEventListener("error",function(e){
 <p class="muted">Enter your administrator email. We will send a password-reset link to that email address.</p>
 <form id="forgotPasswordForm">
 <label for="resetEmail">Administrator email</label><input id="resetEmail" type="email" autocomplete="email" required>
-<div id="resetCaptcha" style="margin:12px 0;min-height:65px"></div>
-<p id="resetCaptchaStatus" class="muted" style="font-size:13px;margin:4px 0 10px">Loading Cloudflare security verification...</p><button id="retryResetCaptcha" type="button" class="secondary">Retry security check</button>
+
 <button id="sendResetButton" type="submit" style="width:100%;margin-top:12px">Send reset email</button>
 </form>
 <p id="resetRequestMessage" class="message" role="alert" aria-live="polite"></p>
@@ -141,32 +135,6 @@ window.addEventListener("error",function(e){
 
 const SUPABASE_URL="https://yqwbdpsbtugunmtbvito.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_fV-728OBBlzFUn3QVu3oDA_K7rQBzCw";
-const TURNSTILE_SITE_KEY="0x4AAAAAAGCCoGUVEAouz5uS";
-const REQUIRED_SCHOOL_ID="CHELENQO";
-
-const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{
-  auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
-});
-
-const $=id=>document.getElementById(id);
-let loginCaptchaToken="",resetCaptchaToken="";
-let loginCaptchaWidget=null,resetCaptchaWidget=null;
-function onLoginCaptchaSuccess(token){loginCaptchaToken=token||"";$("loginCaptchaStatus").textContent=loginCaptchaToken?"Security verification completed.":"Please complete the security verification."}
-function onLoginCaptchaExpired(){loginCaptchaToken="";$("loginCaptchaStatus").textContent="Security verification expired. Please verify again."}
-function onLoginCaptchaError(code){
-  loginCaptchaToken="";
-  $("loginCaptchaStatus").textContent="Cloudflare security verification failed"+(code?": "+code:"")+". Tap Retry security check.";
-  console.error("CHELENQO: Administrator Turnstile error:",code||"unknown");
-}
-
-function onResetCaptchaSuccess(token){resetCaptchaToken=token||"";$("resetCaptchaStatus").textContent=resetCaptchaToken?"Security verification completed.":"Please complete the security verification."}
-function onResetCaptchaExpired(){resetCaptchaToken="";$("resetCaptchaStatus").textContent="Security verification expired. Please verify again."}
-function onResetCaptchaError(code){
-  resetCaptchaToken="";
-  $("resetCaptchaStatus").textContent="Cloudflare security verification failed"+(code?": "+code:"")+". Tap Retry security check.";
-  console.error("CHELENQO: Password-reset Turnstile error:",code||"unknown");
-}
-
 let allStudents=[],visibleStudents=[];
 let academicStudents=[],academicSubjects=[],academicMarks=[],academicRows=[];
 
@@ -177,12 +145,10 @@ function showLogin(message=""){
   $("loginCard").classList.remove("hidden");$("resetCard").classList.add("hidden");$("recoveryCard").classList.add("hidden");
   $("rosterCard").classList.add("hidden");$("academicCard").classList.add("hidden");
   setMessage("loginMessage",message,false);
-  renderLoginCaptcha();
-}
+  }
 function showResetCard(){
   $("loginCard").classList.add("hidden");$("recoveryCard").classList.add("hidden");$("rosterCard").classList.add("hidden");$("academicCard").classList.add("hidden");
-  $("resetCard").classList.remove("hidden");renderResetCaptcha();
-}
+  $("resetCard").classList.remove("hidden");}
 function showRecoveryCard(){
   $("loginCard").classList.add("hidden");$("resetCard").classList.add("hidden");$("rosterCard").classList.add("hidden");$("academicCard").classList.add("hidden");
   $("recoveryCard").classList.remove("hidden");
@@ -193,137 +159,7 @@ function showRoster(){
 }
 function recoveryRedirectUrl(){return window.location.origin+window.location.pathname}
 
-function renderLoginCaptcha(attempt=0){
-  if(loginCaptchaWidget!==null)return;
-  if(!window.turnstile||typeof window.turnstile.render!=="function"){
-    if(attempt>=120){
-      $("loginCaptchaStatus").textContent=window.__CHELENQO_TURNSTILE_SCRIPT_ERROR
-        ?"Cloudflare security verification script failed to load. Check the Turnstile hostname/site key and refresh."
-        :"Cloudflare security verification is still loading. Tap Retry security check.";
-      return;
-    }
-    setTimeout(()=>renderLoginCaptcha(attempt+1),250);
-    return;
-  }
-  const renderNow=()=>{
-    if(loginCaptchaWidget!==null)return;
-    const box=$("loginCaptcha");
-    box.innerHTML="";
-    try{
-      loginCaptchaWidget=window.turnstile.render(box,{
-        sitekey:TURNSTILE_SITE_KEY,
-        theme:"auto",
-        size:"normal",
-        appearance:"always",
-        execution:"render",
-        retry:"auto",
-        "retry-interval":8000,
-        "refresh-expired":"auto",
-        callback:onLoginCaptchaSuccess,
-        "expired-callback":onLoginCaptchaExpired,
-        "error-callback":onLoginCaptchaError
-      });
-      $("loginCaptchaStatus").textContent="Complete the Cloudflare security check before signing in.";
-    }catch(e){
-      loginCaptchaWidget=null;
-      $("loginCaptchaStatus").textContent="Could not render Cloudflare verification. Tap Retry security check.";
-    }
-  };
-  if(typeof window.turnstile.ready==="function") window.turnstile.ready(renderNow);
-  else renderNow();
-}
-function renderResetCaptcha(attempt=0){
-  if(resetCaptchaWidget!==null)return;
-  if(!window.turnstile||typeof window.turnstile.render!=="function"){
-    if(attempt>=120){
-      $("resetCaptchaStatus").textContent=window.__CHELENQO_TURNSTILE_SCRIPT_ERROR
-        ?"Cloudflare security verification script failed to load. Check the Turnstile hostname/site key and refresh."
-        :"Cloudflare security verification is still loading. Tap Retry security check.";
-      return;
-    }
-    setTimeout(()=>renderResetCaptcha(attempt+1),250);
-    return;
-  }
-  const renderNow=()=>{
-    if(resetCaptchaWidget!==null)return;
-    const box=$("resetCaptcha");
-    box.innerHTML="";
-    try{
-      resetCaptchaWidget=window.turnstile.render(box,{
-        sitekey:TURNSTILE_SITE_KEY,
-        theme:"auto",
-        size:"normal",
-        appearance:"always",
-        execution:"render",
-        retry:"auto",
-        "retry-interval":8000,
-        "refresh-expired":"auto",
-        callback:onResetCaptchaSuccess,
-        "expired-callback":onResetCaptchaExpired,
-        "error-callback":onResetCaptchaError
-      });
-      $("resetCaptchaStatus").textContent="Complete the Cloudflare security check before requesting reset.";
-    }catch(e){
-      resetCaptchaWidget=null;
-      $("resetCaptchaStatus").textContent="Could not render Cloudflare verification. Tap Retry security check.";
-    }
-  };
-  if(typeof window.turnstile.ready==="function") window.turnstile.ready(renderNow);
-  else renderNow();
-}
-$("retryLoginCaptcha").addEventListener("click",()=>{if(loginCaptchaWidget!==null&&window.turnstile){try{window.turnstile.remove(loginCaptchaWidget)}catch(e){}loginCaptchaWidget=null;}renderLoginCaptcha();});
-$("retryResetCaptcha").addEventListener("click",()=>{if(resetCaptchaWidget!==null&&window.turnstile){try{window.turnstile.remove(resetCaptchaWidget)}catch(e){}resetCaptchaWidget=null;}renderResetCaptcha();});
-function resetLoginCaptcha(){
-  loginCaptchaToken="";
-  if(window.turnstile&&loginCaptchaWidget!==null){
-    try{window.turnstile.reset(loginCaptchaWidget)}catch(e){}
-  }
-}
-function resetResetCaptcha(){
-  resetCaptchaToken="";
-  if(window.turnstile&&resetCaptchaWidget!==null){
-    try{window.turnstile.reset(resetCaptchaWidget)}catch(e){}
-  }
-}
-
-
-
-async function verifyAndShow(user){
-  if(!user?.id)throw new Error("No authenticated user was found.");
-  const {data:profile,error}=await client.from("profiles").select("full_name,role,school_id").eq("id",user.id).maybeSingle();
-  if(error)throw new Error("Administrator profile could not be read: "+error.message);
-  if(!profile){await client.auth.signOut();throw new Error("Your account has no CHELENQO profile.");}
-  if(profile.role!=="admin"){await client.auth.signOut();throw new Error("This account is not an administrator.");}
-  if(profile.school_id!==REQUIRED_SCHOOL_ID){await client.auth.signOut();throw new Error("This administrator is not assigned to CHELENQO.");}
-  $("adminName").textContent="Signed in as "+(profile.full_name||user.email||"Administrator");
-  showRoster();await loadRoster();await loadAcademicRoster();
-}
-
-async function loadRoster(){
-  $("statusMessage").textContent="Loading student records...";$("refreshButton").disabled=true;
-  try{
-    const {data,error}=await client.from("profiles").select("student_code,full_name,grade_level,section,stream")
-      .eq("role","student").eq("school_id",REQUIRED_SCHOOL_ID).order("grade_level").order("section").order("full_name");
-    if(error)throw error;
-    allStudents=data||[];updateStats();updateSectionOptions();renderRoster();$("statusMessage").textContent="Roster loaded successfully.";
-  }catch(e){$("statusMessage").textContent="Could not load roster: "+e.message;$("rosterBody").innerHTML="<tr><td colspan='6'>Roster could not be loaded.</td></tr>";}
-  finally{$("refreshButton").disabled=false}
-}
-function updateStats(){
-  $("totalCount").textContent=allStudents.length;
-  [9,10,11].forEach(g=>$("grade"+g+"Count").textContent=allStudents.filter(s=>Number(s.grade_level)===g).length);
-  $("grade12Count").textContent=allStudents.filter(s=>Number(s.grade_level)===12).length;
-}
-function updateSectionOptions(){
-  const s=$("sectionFilter"),cur=s.value,sections=[...new Set(allStudents.map(x=>x.section).filter(Boolean))].sort();
-  s.replaceChildren(new Option("All sections",""));sections.forEach(x=>s.add(new Option(x,x)));if(sections.includes(cur))s.value=cur;
-}
-function renderRoster(){
-  const term=$("searchInput").value.trim().toLowerCase(),grade=$("gradeFilter").value,section=$("sectionFilter").value;
-  visibleStudents=allStudents.filter(s=>(!grade||String(s.grade_level)===grade)&&(!section||s.section===section)&&(!term||[s.student_code,s.full_name].some(v=>String(v||"").toLowerCase().includes(term))));
-  $("visibleCount").textContent=visibleStudents.length+" shown";const body=$("rosterBody");body.replaceChildren();
-  if(!visibleStudents.length){body.innerHTML="<tr><td colspan='6'>No students match these filters.</td></tr>";return}
-  visibleStudents.forEach((s,i)=>{const tr=document.createElement("tr");[i+1,s.student_code||"—",s.full_name||"—",s.grade_level??"—",s.section||"—",s.stream||"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.append(td)});body.append(tr)});
+body.append(tr)});
 }
 function safeCsv(v){let s=String(v??"");if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}
 function exportCsv(){
@@ -466,10 +302,9 @@ $("academicCsvButton").addEventListener("click",()=>{
 });
 
 function bootTurnstile(){
-  renderLoginCaptcha();
-}
+  }
 window.addEventListener("load",function(){
-  setTimeout(function(){renderLoginCaptcha();},100);
+  setTimeout(function(){},100);
 });
 
 (async()=>{
