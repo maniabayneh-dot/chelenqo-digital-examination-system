@@ -200,7 +200,7 @@ $("forgotPasswordForm").addEventListener("submit",async e=>{
     if(error)throw error;
     setMessage("resetRequestMessage","If this administrator email is registered, a password-reset email has been sent.",true);
   }catch(err){setMessage("resetRequestMessage",err.message||"Could not send the reset email.");}
-  finally{b.disabled=false;b.textContent="Send reset email";resetResetCaptcha()}
+  finally{b.disabled=false;b.textContent="Send reset email";}
 });
 
 $("recoveryForm").addEventListener("submit",async e=>{
