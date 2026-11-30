@@ -431,17 +431,21 @@ function renderCaptcha(kind){
 
 function waitForTurnstile(kind,attempt=0){
   const panel=captchaPanel(kind);
-  if(!panel||panel.classList.contains("hidden"))return;
+  const container=captchaContainer(kind);
+  if(!panel||panel.classList.contains("hidden")||!container)return;
   if(window.turnstile&&typeof window.turnstile.render==="function"){
     renderCaptcha(kind);
     return;
   }
-  if(attempt>=60){
+  if(attempt===0&&captchaWidget(kind)===null){
+    container.innerHTML='<div class="captcha-status">Loading Cloudflare security verification…</div>';
+  }
+  if(attempt>=40){
     showTurnstileFailure(
       kind,
       window.__CHELENQO_TURNSTILE_SCRIPT_ERROR
-        ?"Cloudflare Turnstile script failed to load."
-        :"Cloudflare Turnstile did not finish loading."
+        ?"Cloudflare Turnstile script failed to load (blocked or network error)."
+        :"Cloudflare Turnstile did not finish loading. Check browser blocking and retry."
     );
     return;
   }
