@@ -111,7 +111,7 @@ window.addEventListener("error",function(e){
 
 <section id="resultPanel" class="card hidden">
 <h2>Examination Result</h2>
-<p id="resultStudent"></p><p id="resultExam"></p>
+<p id="resultStudent"></p><p id="resultExamLabel"></p>
 <h3 id="resultScore"></h3><p id="resultMessage"></p>
 <button id="returnStudent" type="button" class="primary">Return to student page</button>
 </section>
@@ -467,7 +467,7 @@ function showTurnstileFailure(kind,code){
   const box=document.createElement("div");
   box.className="captcha-status";
   const text=document.createElement("div");
-  text.innerHTML="<b>Cloudflare security verification could not load.</b><br>Turnstile error: "+String(code||"unknown");
+  text.textContent="Cloudflare security verification could not load. Turnstile error: "+String(code||"unknown");
 
   const retry=document.createElement("button");
   retry.type="button";
@@ -512,7 +512,10 @@ window.addEventListener("pageshow",function(){
 });
 
 function openLoginPanel(){
-  window.location.href="./admin.html";
+  showPanel("loginPanel");
+  waitForTurnstile("staff");
+  const email=document.getElementById("loginEmail");
+  if(email)email.focus();
 }
 
 function openResetPanel(){
@@ -818,7 +821,7 @@ async function submitExam(expired){
  try{
   const {data:score,error}=await db.rpc("submit_exam_answers",{p_attempt_id:attemptId,p_answers:answers});if(error)throw error;
   $("resultStudent").textContent=`Student: ${student.full_name} | ${student.student_code}`;
-  $("resultExam").textContent=activeExam.title;
+  $("resultExamLabel").textContent=activeExam.title;
   $("resultScore").textContent=`Score: ${score} / ${activeExam.total_marks}`;
   $("resultMessage").textContent=expired?"Time expired. The answers received by the server were submitted.":"Your examination was submitted and graded by the database.";
   showPanel("resultPanel");
