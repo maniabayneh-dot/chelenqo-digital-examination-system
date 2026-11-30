@@ -357,7 +357,7 @@ function renderAcademicRoster(){
         input.dataset.studentId=r.student.id;input.dataset.subjectId=sub.id;input.dataset.semester=k;input.addEventListener("change",saveAcademicMark);td.append(input);tr.append(td)
       })
     });
-    [[r.complete?r.grand.toFixed(2):"—",r.average==null?"—":r.average.toFixed(2),r.rank||"—",r.complete?(r.passed?"PASSED":"FAILED"):"INCOMPLETE"] .forEach((v,j)=>{const td=document.createElement("td");td.textContent=v;if(j===3)td.className=v==="PASSED"?"status-pass":v==="FAILED"?"status-fail":"";tr.append(td)});body.append(tr)
+    [r.complete?r.grand.toFixed(2):"—",r.average==null?"—":r.average.toFixed(2),r.rank||"—",r.complete?(r.passed?"PASSED":"FAILED"):"INCOMPLETE"].forEach((v,j)=>{const td=document.createElement("td");td.textContent=v;if(j===3)td.className=v==="PASSED"?"status-pass":v==="FAILED"?"status-fail":"";tr.append(td)});body.append(tr)
   })
 }
 async function saveAcademicMark(e){
