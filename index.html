@@ -41,9 +41,6 @@ window.addEventListener("error",function(e){
   }
 },true);
 </script>
-<link rel="preconnect" href="https://challenges.cloudflare.com">
-<!-- Cloudflare Turnstile: one official API loader shared by student and staff login. -->
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer onload="window.__CHELENQO_TURNSTILE_LOADED=true" onerror="window.__CHELENQO_TURNSTILE_SCRIPT_ERROR=true"></script>
 </head>
 <body>
 <header>
@@ -67,7 +64,6 @@ window.addEventListener("error",function(e){
 <input id="studentIdInput" maxlength="40" required autocomplete="username" autocapitalize="characters" placeholder="CHS-09-0001">
 <label for="studentPasswordInput">Password</label>
 <input id="studentPasswordInput" type="password" required autocomplete="current-password">
-<div id="studentCaptcha" class="captcha-box" aria-label="Student CAPTCHA verification"></div>
 <button id="studentLoginButton" class="primary">Student sign in</button>
 <p id="studentLoginMessage" role="alert"></p>
 </form>
@@ -319,201 +315,8 @@ window.addEventListener("error",function(e){
 const SUPABASE_URL="https://yqwbdpsbtugunmtbvito.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_fV-728OBBlzFUn3QVu3oDA_K7rQBzCw";
 const REQUIRED_SCHOOL_ID="CHELENQO";
-const TURNSTILE_SITE_KEY="0x4AAAAAAGCCoGUVEAouz5uS";
-const AUTH_REDIRECT_URL="https://maniabayneh-dot.github.io/chelenqo-digital-examination-system/";
-let studentCaptchaWidget=null;
-let staffCaptchaWidget=null;
-let studentCaptchaToken="";
-let staffCaptchaToken="";
-
-function onStudentCaptchaSuccess(token){
-  studentCaptchaToken=token||"";
-  message("studentLoginMessage","Security verification complete. You can now sign in.","success");
-}
-function onStudentCaptchaExpired(){ studentCaptchaToken=""; }
-function onStudentCaptchaError(code){
-  studentCaptchaToken="";
-  console.error("CHELENQO: Student Turnstile error:",code);
-  showTurnstileFailure("student",code);
-}
-function onStaffCaptchaSuccess(token){
-  staffCaptchaToken=token||"";
-  message("loginMessage","Security verification complete. You can now sign in.","success");
-}
-function onStaffCaptchaExpired(){ staffCaptchaToken=""; }
-function onStaffCaptchaError(code){
-  staffCaptchaToken="";
-  console.error("CHELENQO: Staff Turnstile error:",code);
-  showTurnstileFailure("staff",code);
-}
-
-function captchaContainer(kind){
-  return document.getElementById(kind==="student"?"studentCaptcha":"staffCaptcha");
-}
-function captchaPanel(kind){
-  return document.getElementById(kind==="student"?"studentPanel":"loginPanel");
-}
-function captchaWidget(kind){
-  return kind==="student"?studentCaptchaWidget:staffCaptchaWidget;
-}
-function setCaptchaWidget(kind,widget){
-  if(kind==="student")studentCaptchaWidget=widget;
-  else staffCaptchaWidget=widget;
-}
-function clearCaptchaToken(kind){
-  if(kind==="student")studentCaptchaToken="";
-  else staffCaptchaToken="";
-}
-
-function renderCaptcha(kind){
-  const container=captchaContainer(kind);
-  const panel=captchaPanel(kind);
-  if(!container||!panel||panel.classList.contains("hidden"))return false;
-  if(!window.turnstile||typeof window.turnstile.render!=="function")return false;
-  if(captchaWidget(kind)!==null)return true;
-
-  const renderNow=function(){
-    if(panel.classList.contains("hidden")||!document.body.contains(container))return false;
-    if(captchaWidget(kind)!==null)return true;
-    container.innerHTML="";
-    clearCaptchaToken(kind);
-
-    try{
-      const widget=window.turnstile.render(container,{
-        sitekey:TURNSTILE_SITE_KEY,
-        theme:"auto",
-        size:"normal",
-        appearance:"always",
-        execution:"render",
-        retry:"auto",
-        "retry-interval":8000,
-        "refresh-expired":"auto",
-        callback:function(token){
-          if(kind==="student")onStudentCaptchaSuccess(token);
-          else onStaffCaptchaSuccess(token);
-        },
-        "expired-callback":function(){
-          if(kind==="student")onStudentCaptchaExpired();
-          else onStaffCaptchaExpired();
-        },
-        "error-callback":function(code){
-          if(kind==="student")onStudentCaptchaError(code);
-          else onStaffCaptchaError(code);
-        }
-      });
-      setCaptchaWidget(kind,widget);
-      console.log("CHELENQO: Turnstile widget rendered:",kind);
-      return true;
-    }catch(error){
-      console.error("CHELENQO: Turnstile render failed:",error);
-      showTurnstileFailure(kind,error.message||"render-error");
-      return false;
-    }
-  };
-
-  if(typeof window.turnstile.ready==="function"){
-    window.turnstile.ready(renderNow);
-    return true;
-  }
-  return renderNow();
-}
-
-function waitForTurnstile(kind,attempt=0){
-  const panel=captchaPanel(kind);
-  if(!panel||panel.classList.contains("hidden"))return;
-  if(window.turnstile&&typeof window.turnstile.render==="function"){
-    renderCaptcha(kind);
-    return;
-  }
-  if(attempt>=60){
-    showTurnstileFailure(
-      kind,
-      window.__CHELENQO_TURNSTILE_SCRIPT_ERROR
-        ?"Cloudflare Turnstile script failed to load."
-        :"Cloudflare Turnstile did not finish loading."
-    );
-    return;
-  }
-  setTimeout(function(){waitForTurnstile(kind,attempt+1);},250);
-}
-
-function initTurnstile(){
-  let rendered=false;
-  const studentPanel=document.getElementById("studentPanel");
-  const loginPanel=document.getElementById("loginPanel");
-  if(studentPanel&&!studentPanel.classList.contains("hidden")){
-    rendered=renderCaptcha("student")||rendered;
-  }
-  if(loginPanel&&!loginPanel.classList.contains("hidden")){
-    rendered=renderCaptcha("staff")||rendered;
-  }
-  return rendered;
-}
-
-function showTurnstileFailure(kind,code){
-  const target=kind==="student"?"studentCaptcha":"staffCaptcha";
-  const messageId=kind==="student"?"studentLoginMessage":"loginMessage";
-  const el=document.getElementById(target);
-  if(!el)return;
-
-  clearCaptchaToken(kind);
-  const oldWidget=captchaWidget(kind);
-  if(oldWidget!==null&&window.turnstile){
-    try{window.turnstile.remove(oldWidget);}catch(e){}
-  }
-  setCaptchaWidget(kind,null);
-  el.innerHTML="";
-
-  const box=document.createElement("div");
-  box.className="captcha-status";
-  const text=document.createElement("div");
-  text.textContent="Cloudflare security verification could not load. Turnstile error: "+String(code||"unknown");
-
-  const retry=document.createElement("button");
-  retry.type="button";
-  retry.className="captcha-retry";
-  retry.textContent="Retry security check";
-  retry.onclick=function(){
-    el.innerHTML="";
-    waitForTurnstile(kind);
-  };
-
-  box.appendChild(text);
-  box.appendChild(document.createElement("br"));
-  box.appendChild(retry);
-  el.appendChild(box);
-
-  message(
-    messageId,
-    "Cloudflare security verification could not start. Make sure the Turnstile site key authorizes maniabayneh-dot.github.io, then tap Retry security check.",
-    "error"
-  );
-}
-
-function resetCaptcha(kind){
-  clearCaptchaToken(kind);
-  const widget=captchaWidget(kind);
-  if(widget!==null&&window.turnstile){
-    try{window.turnstile.reset(widget);}catch(e){}
-  }
-}
-
-window.addEventListener("load",function(){
-  setTimeout(function(){
-    waitForTurnstile("student");
-    if(!document.getElementById("loginPanel")?.classList.contains("hidden")){
-      waitForTurnstile("staff");
-    }
-  },100);
-});
-
-window.addEventListener("pageshow",function(){
-  setTimeout(function(){initTurnstile();},250);
-});
-
 function openLoginPanel(){
   showPanel("loginPanel");
-  waitForTurnstile("staff");
   const email=document.getElementById("loginEmail");
   if(email)email.focus();
 }
@@ -670,13 +473,12 @@ $("studentLoginForm").addEventListener("submit",async e=>{
   const password=$("studentPasswordInput").value;
   if(!/^CHS-[0-9]{2}-[0-9]{4,}$/.test(studentId))throw Error("Enter the CHELENQO student ID printed on your credential slip.");
   if(!password)throw Error("Enter your password.");
-  if(!studentCaptchaToken){initTurnstile();throw Error("Complete the CAPTCHA verification before continuing. If the CAPTCHA is not visible, refresh the page and try again.");}
+  if(!studentCaptchaToken){throw Error("Complete the CAPTCHA verification before continuing. If the CAPTCHA is not visible, refresh the page and try again.");}
   const {data:loginData,error:loginError}=await db.auth.signInWithPassword({
    email:studentAuthEmail(studentId),
    password,
    options:{captchaToken:studentCaptchaToken}
   });
-  resetCaptcha("student");
   if(loginError)throw Error("Student ID or password is incorrect.");
   /* Password is never stored in JavaScript after authentication. */
   const {data:profile,error:profileError}=await db.from("profiles")
@@ -843,7 +645,6 @@ $("loginForm").addEventListener("submit",async e=>{
   showPanel("loginPanel");
 
   if(!staffCaptchaToken){
-   waitForTurnstile("staff");
    throw Error("Complete the Cloudflare security verification before staff sign-in. If the verification box is not visible, tap Retry security check or refresh the page.");
   }
 
@@ -854,8 +655,6 @@ $("loginForm").addEventListener("submit",async e=>{
    password,
    options:{captchaToken:staffCaptchaToken}
   });
-
-  resetCaptcha("staff");
 
   if(error){
    const code=String(error.code||"");
