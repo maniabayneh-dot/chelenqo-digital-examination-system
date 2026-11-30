@@ -547,7 +547,10 @@ function openResetPanel(){
 }
 
 const $=id=>document.getElementById(id);
-$("loginTab").addEventListener("click",openLoginPanel);
+$("loginTab").addEventListener("click",function(){
+  // Administrator authentication is handled on the dedicated secure staff page.
+  window.location.href="./admin.html";
+});
 $("forgotPasswordButton").addEventListener("click",openResetPanel);
 $("backToLoginButton").addEventListener("click",openLoginPanel);
 
