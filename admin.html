@@ -25,6 +25,7 @@ footer{text-align:center;color:var(--muted);padding:20px;font-size:13px}
 @media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.filters,.academic-controls{grid-template-columns:1fr}}
 @media print{body{background:#fff}header{background:#fff;color:#000;padding:8px}main{max-width:none;margin:0;padding:0}.no-print,#loginCard,footer{display:none!important}.card{box-shadow:none;padding:8px;margin:0}.tablewrap{overflow:visible}table{min-width:0}input{border:0} }
 </style>
+<link rel="preconnect" href="https://challenges.cloudflare.com">
 <script>
 window.__CHELENQO_TURNSTILE_SCRIPT_ERROR=false;
 window.__CHELENQO_TURNSTILE_LOADED=false;
@@ -53,6 +54,8 @@ window.addEventListener("error",function(e){
 <form id="loginForm">
 <label for="email">Administrator email</label><input id="email" type="email" autocomplete="username" required>
 <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
+<div id="loginCaptcha" style="margin:12px 0;min-height:65px"></div>
+<p id="loginCaptchaStatus" class="muted" style="font-size:13px;margin:4px 0 10px">Loading Cloudflare security verification...</p><button id="retryLoginCaptcha" type="button" class="secondary">Retry security check</button>
 <button id="loginButton" type="submit" style="width:100%;margin-top:18px">Sign in</button>
 </form>
 <p id="loginMessage" class="message" role="alert" aria-live="polite"></p>
@@ -65,6 +68,8 @@ window.addEventListener("error",function(e){
 <p class="muted">Enter your administrator email. We will send a password-reset link to that email address.</p>
 <form id="forgotPasswordForm">
 <label for="resetEmail">Administrator email</label><input id="resetEmail" type="email" autocomplete="email" required>
+<div id="resetCaptcha" style="margin:12px 0;min-height:65px"></div>
+<p id="resetCaptchaStatus" class="muted" style="font-size:13px;margin:4px 0 10px">Loading Cloudflare security verification...</p><button id="retryResetCaptcha" type="button" class="secondary">Retry security check</button>
 <button id="sendResetButton" type="submit" style="width:100%;margin-top:12px">Send reset email</button>
 </form>
 <p id="resetRequestMessage" class="message" role="alert" aria-live="polite"></p>
@@ -136,6 +141,153 @@ window.addEventListener("error",function(e){
 
 const SUPABASE_URL="https://yqwbdpsbtugunmtbvito.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_fV-728OBBlzFUn3QVu3oDA_K7rQBzCw";
+const TURNSTILE_SITE_KEY="0x4AAAAAAGCCoGUVEAouz5uS";
+const REQUIRED_SCHOOL_ID="CHELENQO";
+
+const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{
+  auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}
+});
+
+const $=id=>document.getElementById(id);
+let loginCaptchaToken="",resetCaptchaToken="";
+let loginCaptchaWidget=null,resetCaptchaWidget=null;
+function onLoginCaptchaSuccess(token){loginCaptchaToken=token||"";$("loginCaptchaStatus").textContent=loginCaptchaToken?"Security verification completed.":"Please complete the security verification."}
+function onLoginCaptchaExpired(){loginCaptchaToken="";$("loginCaptchaStatus").textContent="Security verification expired. Please verify again."}
+function onLoginCaptchaError(code){
+  loginCaptchaToken="";
+  $("loginCaptchaStatus").textContent="Cloudflare security verification failed"+(code?": "+code:"")+". Tap Retry security check.";
+  console.error("CHELENQO: Administrator Turnstile error:",code||"unknown");
+}
+
+function onResetCaptchaSuccess(token){resetCaptchaToken=token||"";$("resetCaptchaStatus").textContent=resetCaptchaToken?"Security verification completed.":"Please complete the security verification."}
+function onResetCaptchaExpired(){resetCaptchaToken="";$("resetCaptchaStatus").textContent="Security verification expired. Please verify again."}
+function onResetCaptchaError(code){
+  resetCaptchaToken="";
+  $("resetCaptchaStatus").textContent="Cloudflare security verification failed"+(code?": "+code:"")+". Tap Retry security check.";
+  console.error("CHELENQO: Password-reset Turnstile error:",code||"unknown");
+}
+
+let allStudents=[],visibleStudents=[];
+let academicStudents=[],academicSubjects=[],academicMarks=[],academicRows=[];
+
+function setMessage(id,text,success=false){
+  const el=$(id); el.textContent=text; el.className=success?"message success":"message";
+}
+function showLogin(message=""){
+  $("loginCard").classList.remove("hidden");$("resetCard").classList.add("hidden");$("recoveryCard").classList.add("hidden");
+  $("rosterCard").classList.add("hidden");$("academicCard").classList.add("hidden");
+  setMessage("loginMessage",message,false);
+  renderLoginCaptcha();
+}
+function showResetCard(){
+  $("loginCard").classList.add("hidden");$("recoveryCard").classList.add("hidden");$("rosterCard").classList.add("hidden");$("academicCard").classList.add("hidden");
+  $("resetCard").classList.remove("hidden");renderResetCaptcha();
+}
+function showRecoveryCard(){
+  $("loginCard").classList.add("hidden");$("resetCard").classList.add("hidden");$("rosterCard").classList.add("hidden");$("academicCard").classList.add("hidden");
+  $("recoveryCard").classList.remove("hidden");
+}
+function showRoster(){
+  $("loginCard").classList.add("hidden");$("resetCard").classList.add("hidden");$("recoveryCard").classList.add("hidden");
+  $("rosterCard").classList.remove("hidden");$("academicCard").classList.remove("hidden");
+}
+function recoveryRedirectUrl(){return window.location.origin+window.location.pathname}
+
+function renderLoginCaptcha(attempt=0){
+  if(loginCaptchaWidget!==null)return;
+  if(!window.turnstile||typeof window.turnstile.render!=="function"){
+    if(attempt>=120){
+      $("loginCaptchaStatus").textContent=window.__CHELENQO_TURNSTILE_SCRIPT_ERROR
+        ?"Cloudflare security verification script failed to load. Check the Turnstile hostname/site key and refresh."
+        :"Cloudflare security verification is still loading. Tap Retry security check.";
+      return;
+    }
+    setTimeout(()=>renderLoginCaptcha(attempt+1),250);
+    return;
+  }
+  const renderNow=()=>{
+    if(loginCaptchaWidget!==null)return;
+    const box=$("loginCaptcha");
+    box.innerHTML="";
+    try{
+      loginCaptchaWidget=window.turnstile.render(box,{
+        sitekey:TURNSTILE_SITE_KEY,
+        theme:"auto",
+        size:"normal",
+        appearance:"always",
+        execution:"render",
+        retry:"auto",
+        "retry-interval":8000,
+        "refresh-expired":"auto",
+        callback:onLoginCaptchaSuccess,
+        "expired-callback":onLoginCaptchaExpired,
+        "error-callback":onLoginCaptchaError
+      });
+      $("loginCaptchaStatus").textContent="Complete the Cloudflare security check before signing in.";
+    }catch(e){
+      loginCaptchaWidget=null;
+      $("loginCaptchaStatus").textContent="Could not render Cloudflare verification. Tap Retry security check.";
+    }
+  };
+  if(typeof window.turnstile.ready==="function") window.turnstile.ready(renderNow);
+  else renderNow();
+}
+function renderResetCaptcha(attempt=0){
+  if(resetCaptchaWidget!==null)return;
+  if(!window.turnstile||typeof window.turnstile.render!=="function"){
+    if(attempt>=120){
+      $("resetCaptchaStatus").textContent=window.__CHELENQO_TURNSTILE_SCRIPT_ERROR
+        ?"Cloudflare security verification script failed to load. Check the Turnstile hostname/site key and refresh."
+        :"Cloudflare security verification is still loading. Tap Retry security check.";
+      return;
+    }
+    setTimeout(()=>renderResetCaptcha(attempt+1),250);
+    return;
+  }
+  const renderNow=()=>{
+    if(resetCaptchaWidget!==null)return;
+    const box=$("resetCaptcha");
+    box.innerHTML="";
+    try{
+      resetCaptchaWidget=window.turnstile.render(box,{
+        sitekey:TURNSTILE_SITE_KEY,
+        theme:"auto",
+        size:"normal",
+        appearance:"always",
+        execution:"render",
+        retry:"auto",
+        "retry-interval":8000,
+        "refresh-expired":"auto",
+        callback:onResetCaptchaSuccess,
+        "expired-callback":onResetCaptchaExpired,
+        "error-callback":onResetCaptchaError
+      });
+      $("resetCaptchaStatus").textContent="Complete the Cloudflare security check before requesting reset.";
+    }catch(e){
+      resetCaptchaWidget=null;
+      $("resetCaptchaStatus").textContent="Could not render Cloudflare verification. Tap Retry security check.";
+    }
+  };
+  if(typeof window.turnstile.ready==="function") window.turnstile.ready(renderNow);
+  else renderNow();
+}
+$("retryLoginCaptcha").addEventListener("click",()=>{if(loginCaptchaWidget!==null&&window.turnstile){try{window.turnstile.remove(loginCaptchaWidget)}catch(e){}loginCaptchaWidget=null;}renderLoginCaptcha();});
+$("retryResetCaptcha").addEventListener("click",()=>{if(resetCaptchaWidget!==null&&window.turnstile){try{window.turnstile.remove(resetCaptchaWidget)}catch(e){}resetCaptchaWidget=null;}renderResetCaptcha();});
+function resetLoginCaptcha(){
+  loginCaptchaToken="";
+  if(window.turnstile&&loginCaptchaWidget!==null){
+    try{window.turnstile.reset(loginCaptchaWidget)}catch(e){}
+  }
+}
+function resetResetCaptcha(){
+  resetCaptchaToken="";
+  if(window.turnstile&&resetCaptchaWidget!==null){
+    try{window.turnstile.reset(resetCaptchaWidget)}catch(e){}
+  }
+}
+
+
+
 async function verifyAndShow(user){
   if(!user?.id)throw new Error("No authenticated user was found.");
   const {data:profile,error}=await client.from("profiles").select("full_name,role,school_id").eq("id",user.id).maybeSingle();
@@ -183,24 +335,26 @@ function exportCsv(){
 $("loginForm").addEventListener("submit",async e=>{
   e.preventDefault();const b=$("loginButton");b.disabled=true;b.textContent="Signing in...";
   try{
-    const {data,error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+    if(!loginCaptchaToken)throw new Error("Please complete the Cloudflare security verification first.");
+    const {data,error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value,options:{captchaToken:loginCaptchaToken}});
     if(error)throw new Error(error.message);
     await verifyAndShow(data.user);
   }catch(err){showLogin(err.message||"Sign-in failed.");}
-  finally{b.disabled=false;b.textContent="Sign in";}
+  finally{b.disabled=false;b.textContent="Sign in";resetLoginCaptcha();}
 });
 
 $("forgotPasswordLink").addEventListener("click",e=>{e.preventDefault();$("resetEmail").value=$("email").value.trim();showResetCard()});
-$("backToLoginLink").addEventListener("click",e=>{e.preventDefault();showLogin("");$("email").focus()});
+$("backToLoginLink").addEventListener("click",e=>{e.preventDefault();resetResetCaptcha();showLogin("");$("email").focus()});
 
 $("forgotPasswordForm").addEventListener("submit",async e=>{
   e.preventDefault();const b=$("sendResetButton");b.disabled=true;b.textContent="Sending...";
   try{
-    const {error}=await client.auth.resetPasswordForEmail($("resetEmail").value.trim(),{redirectTo:recoveryRedirectUrl()});
+    if(!resetCaptchaToken)throw new Error("Please complete the Cloudflare security verification first.");
+    const {error}=await client.auth.resetPasswordForEmail($("resetEmail").value.trim(),{redirectTo:recoveryRedirectUrl(),captchaToken:resetCaptchaToken});
     if(error)throw error;
     setMessage("resetRequestMessage","If this administrator email is registered, a password-reset email has been sent.",true);
   }catch(err){setMessage("resetRequestMessage",err.message||"Could not send the reset email.");}
-  finally{b.disabled=false;b.textContent="Send reset email";}
+  finally{b.disabled=false;b.textContent="Send reset email";resetResetCaptcha()}
 });
 
 $("recoveryForm").addEventListener("submit",async e=>{
