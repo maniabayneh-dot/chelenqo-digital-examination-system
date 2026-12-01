@@ -641,6 +641,64 @@ function setAdmin(ok,id=null,role=null){
 }
 $("studentIdInput").addEventListener("input",e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g,""));
 
+$("teacherTab").addEventListener("click",async()=>{
+  if(!await refreshAdmin())return;
+  showPanel("teacherPanel");
+  await loadSubjects();
+  await renderExamList();
+});
+
+$("resultsTab").addEventListener("click",async()=>{
+  if(currentRole!=="admin"||!await refreshAdmin()){
+    message("loginMessage","Administrator sign-in is required to view results.");
+    showPanel("loginPanel");
+    return;
+  }
+  showPanel("resultsPanel");
+  await loadResultFilterOptions();
+});
+
+$("resultStream").addEventListener("change",()=>{});
+$("resultSection").addEventListener("input",()=>{});
+$("resultSemester").addEventListener("change",()=>{});
+$("resultAcademicYear").addEventListener("input",()=>{});
+
+$("clearResultFiltersButton").addEventListener("click",async()=>{
+  $("resultGrade").value="";
+  $("resultStream").value="";
+  $("resultSection").value="";
+  $("resultSubject").innerHTML='<option value="">All subjects</option>';
+  $("resultExam").innerHTML='<option value="">All examinations</option>';
+  $("resultSemester").value="";
+  $("resultAcademicYear").value="";
+  $("resultsList").textContent="";
+  $("resultsSummary").textContent="";
+  message("resultsMessage","Result filters cleared.","muted");
+  try{await loadResultFilterOptions();}catch(e){}
+});
+
+$("signOutTab").addEventListener("click",function(e){
+  e.preventDefault();
+  const b=$("signOutTab");
+  if(b){b.disabled=true;b.textContent="Signing out…";}
+  authenticatedAdmin=false;
+  currentRole=null;
+  currentSubjects=[];
+  student=null;
+  try{
+    sessionStorage.clear();
+    const projectRef=new URL(SUPABASE_URL).hostname.split(".")[0];
+    localStorage.removeItem("sb-"+projectRef+"-auth-token");
+    localStorage.removeItem("supabase.auth.token");
+  }catch(err){}
+  try{db.auth.signOut({scope:"local"}).catch(()=>{});}catch(err){}
+  setAdmin(false);
+  showPanel("loginPanel");
+  message("loginMessage","Signed out successfully.","success");
+  if(b){b.disabled=false;b.textContent="Sign out";}
+  waitForTurnstile("staff");
+});
+
 function studentAuthEmail(studentId){
  return studentId.toLowerCase().replaceAll("-","")+"@students.chelenqo.invalid";
 }
