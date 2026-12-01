@@ -90,7 +90,7 @@ window.addEventListener("error",function(e){
 <section id="rosterCard" class="hidden">
 <div class="card no-print">
 <div class="topline"><div><h2>Student Roster</h2><p id="adminName" class="muted"></p></div>
-<div class="actions"><button id="refreshButton" type="button">Refresh</button><button id="printButton" type="button" class="secondary">Print roster</button><button id="csvButton" type="button" class="secondary">Export CSV</button><button id="resetPasswordButton" type="button">Reset student password</button><button id="signOutButton" type="button" class="danger" onclick="window.chelenqoSignOut(event)">Sign out</button></div></div>
+<div class="actions"><button id="refreshButton" type="button">Refresh</button><button id="printButton" type="button" class="secondary">Print roster</button><button id="csvButton" type="button" class="secondary">Export CSV</button><button id="resetPasswordButton" type="button">Reset student password</button><button id="signOutButton" type="button" class="danger" onclick="return window.chelenqoSignOut(event)">Sign out</button></div></div>
 <div class="grid">
 <div class="stats"><strong id="totalCount">0</strong><span>Total students</span></div>
 <div class="stats"><strong id="grade9Count">0</strong><span>Grade 9</span></div>
@@ -375,26 +375,20 @@ $("refreshButton").addEventListener("click",loadRoster);
 $("searchInput").addEventListener("input",renderRoster);$("gradeFilter").addEventListener("change",renderRoster);$("sectionFilter").addEventListener("change",renderRoster);
 $("printButton").addEventListener("click",()=>window.print());$("csvButton").addEventListener("click",exportCsv);
 window.chelenqoSignOut=async function(e){
-  if(e&&typeof e.preventDefault==="function")e.preventDefault();
+  if(e&&e.preventDefault)e.preventDefault();
   const b=$("signOutButton");
-  if(!b||b.disabled)return false;
-  b.disabled=true;
-  b.textContent="Signing out...";
+  if(b){b.disabled=true;b.textContent="Signing out..."}
   try{
-    const {error}=await client.auth.signOut({scope:"local"});
-    if(error)throw error;
-    const {data}=await client.auth.getSession();
-    if(data.session)throw new Error("The current session could not be cleared. Please try again.");
-    try{localStorage.removeItem("sb-"+new URL(SUPABASE_URL).hostname+"-auth-token")}catch(_){}
-    $("loginForm").reset();
-    $("email").value="";
-    $("password").value="";
-    showLogin("You have signed out successfully.");
+    const result=await client.auth.signOut({scope:"local"});
+    if(result.error)throw result.error;
   }catch(err){
-    setMessage("loginMessage",err.message||"Sign out failed. Please try again.");
+    console.error("CHELENQO sign-out error:",err);
   }finally{
-    b.disabled=false;
-    b.textContent="Sign out";
+    try{
+      sessionStorage.clear();
+      localStorage.removeItem("sb-"+new URL(SUPABASE_URL).hostname+"-auth-token");
+    }catch(err){}
+    window.location.replace("./admin.html?logout=1");
   }
   return false;
 };
