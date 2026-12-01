@@ -199,6 +199,18 @@ window.addEventListener("error",function(e){
   </div>
   <p id="studentManagementMessage" role="status"></p>
   <div id="studentManagementList"></div>
+<div id="transcriptPanel" class="card hidden" style="margin-top:16px">
+  <div class="topline">
+    <div>
+      <h3>Student Transcript</h3>
+      <p id="transcriptStudentMeta" class="muted"></p>
+    </div>
+    <button id="closeTranscriptButton" type="button" class="secondary">Close Transcript</button>
+  </div>
+  <div id="transcriptPreview"></div>
+  <button id="printTranscriptButton" type="button" class="primary">Print / Save Transcript as PDF</button>
+  <p id="transcriptMessage" role="status"></p>
+</div>
 </div>
 <h3>Create an examination</h3>
 <form id="examForm">
@@ -1339,13 +1351,64 @@ async function loadStudentManagementRoster(){
      message("studentManagementMessage",err.message||"Could not reset the student's password.","error");
     }finally{resetBtn.disabled=false;}
    });
-   actionTd.append(resetBtn);tr.append(actionTd);tbody.append(tr);
+   actionTd.append(resetBtn);
+   const transcriptBtn=document.createElement("button");
+   transcriptBtn.type="button";
+   transcriptBtn.className="secondary";
+   transcriptBtn.textContent="Generate Transcript";
+   transcriptBtn.addEventListener("click",()=>generateStudentTranscript(s));
+   actionTd.append(transcriptBtn);
+   tr.append(actionTd);tbody.append(tr);
   });
   table.append(tbody);box.append(table);
   message("studentManagementMessage",students.length+" student account(s) shown.","muted");
  }catch(err){
   box.textContent="";
   message("studentManagementMessage",err.message||"Could not load the student roster.","error");
+ }
+}
+async function generateStudentTranscript(student){
+ try{
+  if(currentRole!=="admin"||!await refreshAdmin())throw Error("Administrator sign-in required.");
+  const panel=$("transcriptPanel");
+  panel.classList.remove("hidden");
+  panel.scrollIntoView({behavior:"smooth",block:"start"});
+  $("transcriptMessage").textContent="Loading approved results…";
+  $("transcriptPreview").textContent="";
+  $("transcriptStudentMeta").textContent=(student.full_name||"Student")+" | "+(student.student_code||"")+" | Grade "+(student.grade_level||"")+" | "+(student.stream||"General")+" | Section "+(student.section||"");
+  const {data,error}=await db.rpc("get_admin_student_results_v2",{p_grade_level:null,p_section:null,p_stream:null,p_subject_id:null,p_exam_id:null});
+  if(error)throw error;
+  const rows=(data||[]).filter(r=>String(r.student_id)===String(student.id));
+  if(!rows.length){
+    $("transcriptPreview").innerHTML='<div class="notice">No submitted or graded examination results are available for this student yet.</div>';
+    $("transcriptMessage").textContent="";
+    return;
+  }
+  const groups=new Map();
+  for(const r of rows){
+   const key=[r.academic_year||"Academic year not set",r.grade_level||student.grade_level||"",r.subject_id||r.subject_name||"subject"].join("|");
+   if(!groups.has(key))groups.set(key,{academic_year:r.academic_year||"Academic year not set",grade_level:r.grade_level||student.grade_level,subject_name:r.subject_name||"Subject",semesterI:[],semesterII:[],other:[]});
+   const g=groups.get(key);
+   const entry={score:Number(r.score)||0,total:Number(r.total_marks)||0};
+   if(r.semester==="Semester I")g.semesterI.push(entry);else if(r.semester==="Semester II")g.semesterII.push(entry);else g.other.push(entry);
+  }
+  const avg=list=>{if(!list.length)return null;const total=list.reduce((a,x)=>a+x.total,0),score=list.reduce((a,x)=>a+x.score,0);return total?Number(((score/total)*100).toFixed(2)):null;};
+  const letter=p=>p==null?"—":p>=90?"A+":p>=80?"A":p>=70?"B":p>=60?"C":p>=50?"D":"F";
+  const grouped=[...groups.values()].sort((a,b)=>String(a.academic_year).localeCompare(String(b.academic_year))||Number(a.grade_level)-Number(b.grade_level)||String(a.subject_name).localeCompare(String(b.subject_name)));
+  const finalRows=grouped.map(g=>{
+   const s1=avg(g.semesterI),s2=avg(g.semesterII);let final=null;
+   if(s1!==null&&s2!==null)final=Number(((s1+s2)/2).toFixed(2));else if(s1!==null)final=s1;else if(s2!==null)final=s2;else final=avg(g.other);
+   return {...g,s1,s2,final};
+  });
+  const overallVals=finalRows.filter(x=>x.final!==null).map(x=>x.final);
+  const overall=overallVals.length?Number((overallVals.reduce((a,b)=>a+b,0)/overallVals.length).toFixed(2)):null;
+  const ref="CHELENQO-TR-"+String(student.student_code||"STUDENT").replace(/[^A-Za-z0-9-]/g,"-")+"-"+new Date().toISOString().slice(0,10).replace(/-/g,"");
+  const esc=v=>String(v??"").replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[m]));
+  const rowsHtml=finalRows.map(x=>"<tr><td>"+esc(x.academic_year)+"</td><td>"+esc(x.grade_level)+"</td><td>"+esc(x.subject_name)+"</td><td>"+(x.s1==null?"—":x.s1.toFixed(2)+"%")+"<br>"+letter(x.s1)+"</td><td>"+(x.s2==null?"—":x.s2.toFixed(2)+"%")+"<br>"+letter(x.s2)+"</td><td>"+(x.final==null?"—":x.final.toFixed(2)+"%")+"<br>"+letter(x.final)+"</td></tr>").join("");
+  $("transcriptPreview").innerHTML="<div id='transcriptDocument' style='border:1px solid #cbd5e1;padding:22px;background:white'><div style='text-align:center'><h2 style='margin:0'>CHELENQO SECONDARY SCHOOL</h2><h3 style='margin:6px 0'>OFFICIAL STUDENT TRANSCRIPT</h3><p style='margin:4px'>Academic Record — Grades 9–12</p></div><hr><div class='grid'><div><b>Student Name:</b> "+esc(student.full_name)+"</div><div><b>Student ID:</b> "+esc(student.student_code)+"</div><div><b>Grade:</b> "+esc(student.grade_level)+"</div><div><b>Stream:</b> "+esc(student.stream||"General")+"</div><div><b>Section:</b> "+esc(student.section||"—")+"</div><div><b>Transcript Ref:</b> "+esc(ref)+"</div></div><div style='overflow:auto'><table style='width:100%;border-collapse:collapse;margin-top:18px;font-size:13px'><thead><tr><th style='border:1px solid #999;padding:7px'>Academic Year</th><th style='border:1px solid #999;padding:7px'>Grade</th><th style='border:1px solid #999;padding:7px'>Subject</th><th style='border:1px solid #999;padding:7px'>Semester I</th><th style='border:1px solid #999;padding:7px'>Semester II</th><th style='border:1px solid #999;padding:7px'>Final</th></tr></thead><tbody>"+rowsHtml+"</tbody></table></div><div style='margin-top:18px'><b>Overall Average:</b> "+(overall==null?"—":overall.toFixed(2)+"%")+" &nbsp;&nbsp; <b>Subjects Recorded:</b> "+finalRows.length+"</div><p class='muted' style='margin-top:18px'>This transcript is generated from submitted/graded examination results recorded in the CHELENQO Digital Examination System. Final institutional certification remains subject to school authorization.</p><div class='grid' style='margin-top:40px'><div>____________________________<br>Authorized Administrator</div><div>____________________________<br>Principal / Authorized Officer</div><div>____________________________<br>Official School Stamp</div></div></div>";
+  $("transcriptMessage").textContent="Transcript generated successfully. The reference number is "+ref+".";
+ }catch(err){
+  message("transcriptMessage",err.message||"Could not generate transcript.","error");
  }
 }
 async function previewExam(ex){
@@ -1503,6 +1566,14 @@ async function getFilteredResultRows(){
 }
 async function renderResults(){
  const box=$("resultsList");box.textContent="Loading…";$("resultsSummary").textContent="";try{const rows=await getFilteredResultRows();if(!rows.length){box.textContent="No submitted or graded results match the selected filters.";return;}const {roster,subjects}=buildResultRoster(rows);const avg=roster.length?roster.reduce((a,b)=>a+b.overall,0)/roster.length:0;$("resultsSummary").textContent="Students: "+roster.length+" | Subjects: "+subjects.length+" | Overall class average: "+avg.toFixed(2)+"% | Highest: "+(roster.length?roster[0].overall.toFixed(2):"0")+"% | Lowest: "+(roster.length?roster[roster.length-1].overall.toFixed(2):"0")+"%";box.innerHTML="";const table=document.createElement("table");table.style.width="100%";table.style.borderCollapse="collapse";table.style.marginTop="14px";const headers=["Rank","Student ID","Student Name","Age","Sex","Grade","Stream","Section"];subjects.forEach(s=>headers.push(s+" — Sem I Avg",s+" — Sem II Avg",s+" — Annual Avg"));headers.push("Overall Avg","Status");const thead=document.createElement("thead"),trh=document.createElement("tr");headers.forEach(h=>{const th=document.createElement("th");th.textContent=h;th.style.padding="8px";th.style.borderBottom="2px solid #cbd5e1";th.style.textAlign="left";trh.append(th);});thead.append(trh);table.append(thead);const tbody=document.createElement("tbody");roster.forEach(r=>{const vals=[r.rank,r.student_code||"—",r.full_name||"—",r.age??"—",r.sex||"—",r.grade_level,r.stream,r.section||"—"];subjects.forEach(s=>{const x=r.subjectResults[s]||{};vals.push(x.semesterI==null?"—":x.semesterI.toFixed(2)+"%");vals.push(x.semesterII==null?"—":x.semesterII.toFixed(2)+"%");vals.push(x.annual==null?"—":x.annual.toFixed(2)+"%");});vals.push(r.overall.toFixed(2)+"%",r.status);const tr=document.createElement("tr");vals.forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.padding="8px";td.style.borderBottom="1px solid #e2e8f0";tr.append(td);});tbody.append(tr);});table.append(tbody);box.append(table);}catch(err){box.textContent="";message("resultsMessage",err.message||"Could not generate result roster.");}}
+$("closeTranscriptButton").addEventListener("click",()=>{ $("transcriptPanel").classList.add("hidden"); $("transcriptPreview").textContent=""; $("transcriptMessage").textContent=""; });
+$("printTranscriptButton").addEventListener("click",()=>{
+ const source=$("transcriptDocument");
+ if(!source){message("transcriptMessage","Generate a transcript first.","error");return;}
+ const w=window.open("","_blank");if(!w){message("transcriptMessage","Allow pop-ups to print the transcript.","error");return;}
+ w.document.write("<!doctype html><html><head><title>CHELENQO Student Transcript</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#172554}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:7px;text-align:center}th{background:#eee}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}@media print{button{display:none}}@page{size:A4;margin:14mm}</style></head><body>"+source.outerHTML+"<script>window.onload=()=>window.print();<\/script></body></html>");
+ w.document.close();
+});
 $("loadStudentRosterButton").addEventListener("click",loadStudentManagementRoster);
 $("studentManagementSearch").addEventListener("keydown",e=>{
  if(e.key==="Enter"){e.preventDefault();loadStudentManagementRoster();}
