@@ -43,7 +43,7 @@ window.addEventListener("error",function(e){
 </script>
 <link rel="preconnect" href="https://challenges.cloudflare.com">
 <!-- Cloudflare Turnstile: one official API loader shared by student and staff login. -->
-<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer onload="window.__CHELENQO_TURNSTILE_LOADED=true; if(typeof initTurnstile==='function') initTurnstile();" onerror="window.__CHELENQO_TURNSTILE_SCRIPT_ERROR=true"></script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" onload="window.__CHELENQO_TURNSTILE_LOADED=true; if(typeof initTurnstile==='function') initTurnstile();" onerror="window.__CHELENQO_TURNSTILE_SCRIPT_ERROR=true"></script>
 </head>
 <body>
 <header>
@@ -422,10 +422,7 @@ function renderCaptcha(kind){
     }
   };
 
-  if(typeof window.turnstile.ready==="function"){
-    window.turnstile.ready(renderNow);
-    return true;
-  }
+  // Turnstile API is loaded synchronously (without async/defer); render directly.
   return renderNow();
 }
 
