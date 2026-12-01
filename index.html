@@ -9,7 +9,7 @@
 :root{--navy:#123c69;--blue:#1769aa;--green:#15803d;--red:#b91c1c;--bg:#f1f5f9;--ink:#172554}
 *{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:var(--ink)}
 header{background:var(--navy);color:white;text-align:center;padding:22px 12px}header h1{margin:5px;font-size:clamp(20px,4vw,28px)}header p{margin:6px}
-nav{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:12px;background:#e2e8f0}
+nav{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:12px;background:#e2e8f0}nav button{min-width:180px;white-space:normal;line-height:1.25;margin:0}
 button{border:0;border-radius:7px;padding:12px 16px;background:var(--blue);color:white;font-size:15px;cursor:pointer;margin:3px}
 button:disabled{background:#94a3b8;cursor:not-allowed}button.primary{background:var(--green)}button.danger{background:var(--red)}button.secondary{background:#475569}
 .container{max-width:960px;margin:22px auto;padding:0 14px}.card{background:white;padding:20px;border-radius:12px;box-shadow:0 3px 12px #00000012;margin-bottom:18px}
@@ -20,7 +20,7 @@ textarea{min-height:190px;font-family:monospace;font-size:14px}.grid{display:gri
 .notice{padding:12px;border-radius:8px;background:#fff7ed;color:#9a3412;line-height:1.5}
 .success{padding:12px;border-radius:8px;background:#f0fdf4;color:#166534;line-height:1.5}
 .error{color:#b91c1c;line-height:1.5}.muted{color:#64748b;font-size:14px}.item{padding:12px;border:1px solid #e2e8f0;border-radius:8px;margin:9px 0}
-.captcha-box{padding:8px 0;margin:8px 0;min-height:90px;display:block}
+ .captcha-box{padding:8px 0;margin:8px 0;min-height:90px;display:block;overflow:visible}.captcha-box iframe{max-width:100%}.captcha-box .captcha-status{display:block;min-height:64px;line-height:1.45}
 
 .captcha-status{padding:10px;border:1px dashed #cbd5e1;border-radius:7px;color:#64748b;background:#f8fafc;font-size:14px}
 .captcha-retry{background:#475569;font-size:14px;padding:9px 12px;margin-top:8px}
@@ -438,7 +438,7 @@ function waitForTurnstile(kind,attempt=0){
     return;
   }
   if(attempt===0&&captchaWidget(kind)===null){
-    container.innerHTML='<div class="captcha-status">Loading Cloudflare security verification…</div>';
+    container.innerHTML='<div class="captcha-status">Loading Cloudflare security verification… If it remains blank, your browser privacy settings or an extension may be blocking it.</div>';
   }
   if(attempt>=40){
     showTurnstileFailure(
@@ -486,7 +486,7 @@ function showTurnstileFailure(kind,code){
   const box=document.createElement("div");
   box.className="captcha-status";
   const text=document.createElement("div");
-  text.textContent="Cloudflare security verification could not load. Turnstile error: "+String(code||"unknown");
+  text.textContent="Cloudflare security verification could not load ("+String(code||"unknown")+"). Check that the site key allows maniabayneh-dot.github.io and that your browser, privacy settings, or extensions are not blocking challenges.cloudflare.com.";
 
   const retry=document.createElement("button");
   retry.type="button";
@@ -504,7 +504,7 @@ function showTurnstileFailure(kind,code){
 
   message(
     messageId,
-    "Cloudflare security verification could not start. Make sure the Turnstile site key authorizes maniabayneh-dot.github.io, then tap Retry security check.",
+    "Cloudflare verification did not start. Confirm the Turnstile site key allows maniabayneh-dot.github.io; check browser privacy settings/extensions for blocked challenges.cloudflare.com; then use Retry security check.",
     "error"
   );
 }
