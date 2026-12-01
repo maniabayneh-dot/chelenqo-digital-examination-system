@@ -374,22 +374,33 @@ client.auth.onAuthStateChange((event)=>{if(event==="PASSWORD_RECOVERY")showRecov
 $("refreshButton").addEventListener("click",loadRoster);
 $("searchInput").addEventListener("input",renderRoster);$("gradeFilter").addEventListener("change",renderRoster);$("sectionFilter").addEventListener("change",renderRoster);
 $("printButton").addEventListener("click",()=>window.print());$("csvButton").addEventListener("click",exportCsv);
-window.chelenqoSignOut=async function(e){
+window.chelenqoSignOut=function(e){
   if(e&&e.preventDefault)e.preventDefault();
   const b=$("signOutButton");
-  if(b){b.disabled=true;b.textContent="Signing out..."}
+  if(b){b.disabled=true;b.textContent="Signing out...";}
+  
+  // Clear the browser session immediately so logout still works when
+  // Supabase/Internet is temporarily unavailable.
   try{
-    const result=await client.auth.signOut({scope:"local"});
-    if(result.error)throw result.error;
+    sessionStorage.clear();
+    const projectRef=new URL(SUPABASE_URL).hostname.split(".")[0];
+    localStorage.removeItem("sb-"+projectRef+"-auth-token");
+    localStorage.removeItem("supabase.auth.token");
   }catch(err){
-    console.error("CHELENQO sign-out error:",err);
-  }finally{
-    try{
-      sessionStorage.clear();
-      localStorage.removeItem("sb-"+new URL(SUPABASE_URL).hostname+"-auth-token");
-    }catch(err){}
-    window.location.replace("./admin.html?logout=1");
+    console.warn("CHELENQO: local session cleanup failed.",err);
   }
+
+  // Do not wait for the network before leaving the protected dashboard.
+  // Supabase local sign-out is best-effort; the browser session is already cleared.
+  try{
+    client.auth.signOut({scope:"local"}).catch(err=>{
+      console.warn("CHELENQO: server sign-out request failed:",err);
+    });
+  }catch(err){
+    console.warn("CHELENQO: sign-out request could not start.",err);
+  }
+
+  window.location.replace("./index.html?logout=1");
   return false;
 };
 
