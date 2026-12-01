@@ -374,7 +374,28 @@ client.auth.onAuthStateChange((event)=>{if(event==="PASSWORD_RECOVERY")showRecov
 $("refreshButton").addEventListener("click",loadRoster);
 $("searchInput").addEventListener("input",renderRoster);$("gradeFilter").addEventListener("change",renderRoster);$("sectionFilter").addEventListener("change",renderRoster);
 $("printButton").addEventListener("click",()=>window.print());$("csvButton").addEventListener("click",exportCsv);
-$("signOutButton").addEventListener("click",async()=>{await client.auth.signOut();$("loginForm").reset();showLogin("You have signed out.")});
+$("signOutButton").addEventListener("click",async e=>{
+  e.preventDefault();
+  const b=$("signOutButton");
+  if(b.disabled)return;
+  b.disabled=true;
+  b.textContent="Signing out...";
+  try{
+    const {error}=await client.auth.signOut({scope:"local"});
+    if(error)throw error;
+    const {data}=await client.auth.getSession();
+    if(data.session)throw new Error("The current session could not be cleared. Please try Sign out again.");
+    $("loginForm").reset();
+    $("email").value="";
+    $("password").value="";
+    showLogin("You have signed out successfully.");
+  }catch(err){
+    setMessage("loginMessage",err.message||"Sign out failed. Please try again.");
+  }finally{
+    b.disabled=false;
+    b.textContent="Sign out";
+  }
+});
 
 $("resetPasswordButton").addEventListener("click",()=>{$("resetPasswordCard").classList.toggle("hidden")});
 $("confirmResetPasswordButton").addEventListener("click",async()=>{
