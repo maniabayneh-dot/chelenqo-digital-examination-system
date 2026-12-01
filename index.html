@@ -559,6 +559,31 @@ function openResetPanel(){
 }
 
 const $=id=>document.getElementById(id);
+$("studentTab").addEventListener("click",async()=>{
+  // Always return to the student login/dashboard after leaving staff mode.
+  authenticatedAdmin=false;
+  currentRole=null;
+  currentSubjects=[];
+  student=null;
+  studentMustChangePassword=false;
+  studentCurrentPassword="";
+  showPanel("studentPanel");
+  const {data:{session}}=await db.auth.getSession();
+  if(session){
+    const {data:p}=await db.from("profiles").select("role").eq("id",session.user.id).maybeSingle();
+    if(p?.role==="admin"||p?.role==="teacher"){
+      try{await db.auth.signOut({scope:"local"});}catch(e){}
+    }
+  }
+  setAdmin(false);
+  $("studentLoginForm").classList.remove("hidden");
+  $("studentVerifiedPanel").classList.add("hidden");
+  $("studentLoginForm").reset();
+  $("studentExamList").innerHTML="";
+  message("studentLoginMessage","Enter your CHELENQO student ID and password.","muted");
+  waitForTurnstile("student");
+});
+
 $("loginTab").addEventListener("click",openLoginPanel);
 $("forgotPasswordButton").addEventListener("click",openResetPanel);
 $("backToLoginButton").addEventListener("click",openLoginPanel);
@@ -693,8 +718,15 @@ $("signOutTab").addEventListener("click",function(e){
   }catch(err){}
   try{db.auth.signOut({scope:"local"}).catch(()=>{});}catch(err){}
   setAdmin(false);
-  showPanel("loginPanel");
-  message("loginMessage","Signed out successfully.","success");
+  // After administrator sign-out, return to the normal student login/dashboard,
+  // not the administrator login panel.
+  $("studentLoginForm").classList.remove("hidden");
+  $("studentVerifiedPanel").classList.add("hidden");
+  $("studentLoginForm").reset();
+  $("studentExamList").innerHTML="";
+  showPanel("studentPanel");
+  message("studentLoginMessage","Signed out successfully. Student Examination is ready.","success");
+  waitForTurnstile("student");
   if(b){b.disabled=false;b.textContent="Sign out";}
   waitForTurnstile("staff");
 });
