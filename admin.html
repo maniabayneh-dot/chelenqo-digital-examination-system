@@ -90,7 +90,7 @@ window.addEventListener("error",function(e){
 <section id="rosterCard" class="hidden">
 <div class="card no-print">
 <div class="topline"><div><h2>Student Roster</h2><p id="adminName" class="muted"></p></div>
-<div class="actions"><button id="refreshButton" type="button">Refresh</button><button id="printButton" type="button" class="secondary">Print roster</button><button id="csvButton" type="button" class="secondary">Export CSV</button><button id="resetPasswordButton" type="button">Reset student password</button><button id="signOutButton" type="button" class="danger">Sign out</button></div></div>
+<div class="actions"><button id="refreshButton" type="button">Refresh</button><button id="printButton" type="button" class="secondary">Print roster</button><button id="csvButton" type="button" class="secondary">Export CSV</button><button id="resetPasswordButton" type="button">Reset student password</button><button id="signOutButton" type="button" class="danger" onclick="window.chelenqoSignOut(event)">Sign out</button></div></div>
 <div class="grid">
 <div class="stats"><strong id="totalCount">0</strong><span>Total students</span></div>
 <div class="stats"><strong id="grade9Count">0</strong><span>Grade 9</span></div>
@@ -374,17 +374,18 @@ client.auth.onAuthStateChange((event)=>{if(event==="PASSWORD_RECOVERY")showRecov
 $("refreshButton").addEventListener("click",loadRoster);
 $("searchInput").addEventListener("input",renderRoster);$("gradeFilter").addEventListener("change",renderRoster);$("sectionFilter").addEventListener("change",renderRoster);
 $("printButton").addEventListener("click",()=>window.print());$("csvButton").addEventListener("click",exportCsv);
-$("signOutButton").addEventListener("click",async e=>{
-  e.preventDefault();
+window.chelenqoSignOut=async function(e){
+  if(e&&typeof e.preventDefault==="function")e.preventDefault();
   const b=$("signOutButton");
-  if(b.disabled)return;
+  if(!b||b.disabled)return false;
   b.disabled=true;
   b.textContent="Signing out...";
   try{
     const {error}=await client.auth.signOut({scope:"local"});
     if(error)throw error;
     const {data}=await client.auth.getSession();
-    if(data.session)throw new Error("The current session could not be cleared. Please try Sign out again.");
+    if(data.session)throw new Error("The current session could not be cleared. Please try again.");
+    try{localStorage.removeItem("sb-"+new URL(SUPABASE_URL).hostname+"-auth-token")}catch(_){}
     $("loginForm").reset();
     $("email").value="";
     $("password").value="";
@@ -395,7 +396,8 @@ $("signOutButton").addEventListener("click",async e=>{
     b.disabled=false;
     b.textContent="Sign out";
   }
-});
+  return false;
+};
 
 $("resetPasswordButton").addEventListener("click",()=>{$("resetPasswordCard").classList.toggle("hidden")});
 $("confirmResetPasswordButton").addEventListener("click",async()=>{
