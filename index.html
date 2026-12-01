@@ -67,7 +67,7 @@ window.addEventListener("error",function(e){
 <input id="studentIdInput" maxlength="40" required autocomplete="username" autocapitalize="characters" placeholder="CHS-09-0001">
 <label for="studentPasswordInput">Password</label>
 <input id="studentPasswordInput" type="password" required autocomplete="current-password">
-<div id="studentCaptcha" class="captcha-box" aria-label="Student CAPTCHA verification"></div>
+<div id="studentCaptcha" class="captcha-box" aria-label="Student CAPTCHA verification"><div class="captcha-status">Loading Cloudflare security verification… If it stays blank, use Retry security check below.</div></div>
 <button id="studentLoginButton" class="primary">Student sign in</button>
 <p id="studentLoginMessage" role="alert"></p>
 </form>
@@ -123,7 +123,7 @@ window.addEventListener("error",function(e){
 <input id="loginEmail" type="email" required autocomplete="username" placeholder="teacher@example.com">
 <label for="loginPassword">Password</label>
 <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Enter your password">
-<div id="staffCaptcha" class="captcha-box" aria-label="Staff CAPTCHA verification" role="group"></div>
+<div id="staffCaptcha" class="captcha-box" aria-label="Staff CAPTCHA verification" role="group"><div class="captcha-status">Loading Cloudflare security verification… If it stays blank, use Retry security check below.</div></div>
 <div>
 <button id="forgotPasswordButton" type="button" class="secondary">Forgot password?</button>
 </div>
@@ -139,7 +139,7 @@ window.addEventListener("error",function(e){
 <form id="forgotPasswordForm">
 <label for="resetEmail">Email address</label>
 <input id="resetEmail" type="email" required autocomplete="email" placeholder="teacher@example.com">
-<div id="resetCaptcha" class="captcha-box" aria-label="Password reset CAPTCHA"></div>
+<div id="resetCaptcha" class="captcha-box" aria-label="Password reset CAPTCHA"><div class="captcha-status">Loading Cloudflare security verification…</div></div>
 <button id="sendResetButton" type="submit" class="primary">Send reset email</button>
 <button id="backToLoginButton" type="button" class="secondary">Back to sign in</button>
 <p id="resetMessage" role="alert"></p>
