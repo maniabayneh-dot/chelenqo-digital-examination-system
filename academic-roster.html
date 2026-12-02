@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#08675d">
+<title>CHELENQO Grade 11–12 Social Science Academic Roster</title>
+<style>
+:root{--green:#08675d;--dark:#07564e;--bg:#f1f5f9;--ink:#172033;--muted:#64748b;--line:#cbd5e1;--blue:#eaf2f8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Arial,sans-serif}
+header{background:var(--green);color:#fff;padding:18px 14px;text-align:center}header h1{margin:0 0 6px;font-size:clamp(20px,4vw,29px)}header p{margin:0}
+main{max-width:1500px;margin:20px auto;padding:0 12px}.card{background:#fff;border-radius:12px;padding:18px;margin-bottom:16px;box-shadow:0 4px 18px #0f172a12}
+.controls{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+label{display:block;font-weight:700;margin-bottom:5px}input,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:7px;background:#fff}
+button,a.btn{border:0;border-radius:7px;padding:10px 14px;background:var(--green);color:#fff;font-weight:700;text-decoration:none;cursor:pointer}.secondary{background:#475569!important}.danger{background:#b42318!important}
+.status{color:var(--muted);margin:12px 0}.table-wrap{overflow:auto;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;min-width:1450px;background:#fff}
+th,td{border:1px solid #9ca3af;padding:6px;text-align:center;font-size:12px;vertical-align:middle}
+thead th{background:#e8eef3;font-weight:700;position:sticky;top:0;z-index:2}
+.student{text-align:left;white-space:nowrap}.id{font-family:monospace;white-space:nowrap}
+.sem{font-weight:700;background:#f8fafc}.annual{background:var(--blue);font-weight:700}
+.mark{width:68px;padding:5px;font-size:12px;text-align:center}.small{font-size:11px;color:var(--muted)}
+.pass{color:#166534;font-weight:700}.fail{color:#b42318;font-weight:700}.incomplete{color:#64748b;font-weight:700}
+@media(max-width:800px){.controls{grid-template-columns:1fr 1fr}}
+@media print{body{background:#fff}header{background:#fff;color:#000;padding:8px}.no-print{display:none!important}main{max-width:none;margin:0;padding:0}.card{box-shadow:none;padding:4px;margin:0}.table-wrap{overflow:visible}table{min-width:0;font-size:9px}th,td{font-size:9px;padding:4px}.mark{border:0;width:55px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<header>
+<h1>CHELENQO SECONDARY SCHOOL</h1>
+<p>Grade 11–12 Social Science Academic Roster</p>
+</header>
+<main>
+<section class="card no-print">
+<div class="controls">
+<div><label for="year">Academic Year</label><input id="year" value="2026"></div>
+<div><label for="grade">Grade</label><select id="grade"><option value="">11 and 12</option><option value="11">11</option><option value="12">12</option></select></div>
+<div><label for="section">Section</label><select id="section"><option value="">All sections</option></select></div>
+<div><label for="search">Search Student</label><input id="search" placeholder="Name or Student ID"></div>
+</div>
+<div class="actions">
+<button id="refresh">Refresh roster</button>
+<button id="print" class="secondary">Print roster</button>
+<button id="csv" class="secondary">Export CSV</button>
+<a class="btn secondary" href="admin.html">Back to Administrator Dashboard</a>
+</div>
+<p id="status" class="status">Loading roster...</p>
+</section>
+
+<section class="card">
+<div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap">
+<div><h2 style="margin:0">Academic Roster</h2><p class="small">Student ID and names come directly from the CHELENQO student roster. Enter Semester I and Semester II marks; annual values and rank are calculated automatically.</p></div>
+<div id="count" class="small"></div>
+</div>
+<div class="table-wrap">
+<table id="roster">
+<thead id="head"></thead>
+<tbody id="body"></tbody>
+</table>
+</div>
+</section>
+</main>
+
+<script>
+"use strict";
+const SUPABASE_URL="https://yqwbdpsbtugunmtbvito.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_fV-728OBBlzFUn3QVu3oDA_K7rQBzCw";
+const REQUIRED_SCHOOL_ID="CHELENQO";
+const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const $=id=>document.getElementById(id);
+let students=[],subjects=[],marks=[],rows=[];
+
+function esc(v){return String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;")}
+function csv(v){let s=String(v??"");if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}
+function setStatus(s){$("status").textContent=s}
+
+async function requireAdmin(){
+  const {data,error}=await client.auth.getSession();
+  if(error||!data.session){window.location.replace("admin.html");return false}
+  const {data:p,error:e}=await client.from("profiles").select("role,school_id").eq("id",data.session.user.id).maybeSingle();
+  if(e||!p||p.school_id!==REQUIRED_SCHOOL_ID||p.role!=="admin"){window.location.replace("admin.html");return false}
+  return true;
+}
+
+async function load(){
+  setStatus("Loading Grade 11–12 Social Science students and academic marks...");
+  const year=$("year").value.trim()||"2026";
+  const [s,sub,m]=await Promise.all([
+    client.from("profiles").select("id,student_code,full_name,grade_level,section,stream,sex,age").eq("role","student").eq("school_id",REQUIRED_SCHOOL_ID).in("grade_level",[11,12]).eq("stream","Social Science").order("grade_level").order("section").order("full_name"),
+    client.from("subjects").select("id,subject_name,grade_level").in("grade_level",[11,12]).order("grade_level").order("subject_name"),
+    client.from("academic_marks").select("id,student_id,subject_id,semester,academic_year,mark,max_mark").eq("academic_year",year)
+  ]);
+  if(s.error)throw s.error;if(sub.error)throw sub.error;if(m.error)throw m.error;
+  students=s.data||[];subjects=sub.data||[];marks=m.data||[];
+  updateSections();render();
+  setStatus("Roster loaded successfully.");
+}
+function updateSections(){
+  const cur=$("section").value;
+  const vals=[...new Set(students.map(x=>x.section).filter(Boolean))].sort();
+  $("section").replaceChildren(new Option("All sections",""));
+  vals.forEach(x=>$("section").add(new Option(x,x)));
+  if(vals.includes(cur))$("section").value=cur;
+}
+function mark(student,subject,semester){
+  const x=marks.find(m=>m.student_id===student.id&&m.subject_id===subject.id&&m.academic_year===($("year").value.trim()||"2026")&&m.semester===semester);
+  return x?.mark==null?null:Number(x.mark);
+}
+async function saveMark(input){
+  const studentId=input.dataset.student,subjectId=input.dataset.subject,semester=input.dataset.semester,year=$("year").value.trim()||"2026";
+  let value=input.value===""?null:Number(input.value);
+  if(value!==null&&(value<0||value>100)){alert("Mark must be between 0 and 100.");return}
+  const existing=marks.find(x=>x.student_id===studentId&&x.subject_id===subjectId&&x.semester===semester&&x.academic_year===year);
+  try{
+    if(value===null){
+      if(existing){const r=await client.from("academic_marks").delete().eq("id",existing.id);if(r.error)throw r.error;marks=marks.filter(x=>x.id!==existing.id)}
+    }else{
+      const payload={student_id:studentId,subject_id:subjectId,semester,academic_year:year,mark:value,max_mark:100};
+      if(existing){const r=await client.from("academic_marks").update(payload).eq("id",existing.id).select().single();if(r.error)throw r.error;marks[marks.findIndex(x=>x.id===existing.id)]=r.data}
+      else{const r=await client.from("academic_marks").insert(payload).select().single();if(r.error)throw r.error;marks.push(r.data)}
+    }
+    render();
+  }catch(e){alert("Could not save mark: "+e.message)}
+}
+function render(){
+  const grade=$("grade").value,section=$("section").value,query=$("search").value.trim().toLowerCase();
+  const filtered=students.filter(s=>(!grade||String(s.grade_level)===grade)&&(!section||s.section===section)&&(!query||String(s.full_name||"").toLowerCase().includes(query)||String(s.student_code||"").toLowerCase().includes(query)));
+  $("count").textContent=filtered.length+" student(s)";
+  const usedSubjects=[...new Map(filtered.flatMap(s=>subjects.filter(x=>Number(x.grade_level)===Number(s.grade_level))).map(x=>[x.id,x])).values()];
+  const head=$("head"),body=$("body");head.innerHTML="";body.innerHTML="";
+  const h1=document.createElement("tr");
+  [["No.",1],["Student ID",1],["Student Name",1],["Sex",1],["Age",1]].forEach(([x,n])=>{const th=document.createElement("th");th.rowSpan=2;th.textContent=x;h1.append(th)});
+  usedSubjects.forEach(s=>{const th=document.createElement("th");th.colSpan=3;th.textContent="Grade "+s.grade_level+" — "+s.subject_name;h1.append(th)});
+  ["Sum","Average","Rank","Condition","Absent","Remark"].forEach(x=>{const th=document.createElement("th");th.rowSpan=2;th.textContent=x;h1.append(th)});
+  head.append(h1);
+  const h2=document.createElement("tr");
+  usedSubjects.forEach(()=>["Semester I","Semester II","Annual"].forEach(x=>{const th=document.createElement("th");th.textContent=x;h2.append(th)}));
+  head.append(h2);
+
+  rows=filtered.map((s,i)=>{
+    const ss=usedSubjects.filter(x=>Number(x.grade_level)===Number(s.grade_level));
+    const vals=ss.map(sub=>{const i=mark(s,sub,"Semester I"),ii=mark(s,sub,"Semester II");return {sub,i,ii,annual:i==null||ii==null?null:(i+ii)/2}});
+    const complete=vals.length>0&&vals.every(x=>x.annual!=null);
+    const avg=complete?vals.reduce((a,x)=>a+x.annual,0)/vals.length:null;
+    const sum=complete?vals.reduce((a,x)=>a+x.annual,0):null;
+    return {s,vals,complete,avg,sum,rank:null};
+  });
+  const ranked=rows.filter(x=>x.complete).sort((a,b)=>b.avg-a.avg);let last=null,rank=0;
+  ranked.forEach((x,i)=>{if(last===null||x.avg!==last)rank=i+1;x.rank=rank;last=x.avg});
+
+  rows.forEach((r,i)=>{
+    const tr=document.createElement("tr");
+    [i+1,r.s.student_code||"—",r.s.full_name||"—",r.s.sex||"—",r.s.age??"—"].forEach((v,j)=>{const td=document.createElement("td");td.innerHTML=esc(v);if(j===1)td.className="id";if(j===2)td.className="student";tr.append(td)});
+    usedSubjects.forEach(sub=>{
+      if(Number(sub.grade_level)!==Number(r.s.grade_level))return;
+      const x=r.vals.find(v=>v.sub.id===sub.id);
+      [["Semester I",x?.i],["Semester II",x?.ii],["Annual",x?.annual]].forEach(([kind,v])=>{
+        const td=document.createElement("td");
+        if(kind==="Annual"){td.className="annual";td.textContent=v==null?"—":v.toFixed(2)}
+        else{
+          const input=document.createElement("input");input.className="mark";input.type="number";input.min="0";input.max="100";input.step="0.01";input.value=v==null?"":v;
+          input.dataset.student=r.s.id;input.dataset.subject=sub.id;input.dataset.semester=kind;
+          input.addEventListener("change",()=>saveMark(input));td.append(input)
+        }tr.append(td)
+      })
+    });
+    const status=r.complete?(r.avg>=50?"PASSED":"FAILED"):"INCOMPLETE";
+    [r.sum==null?"—":r.sum.toFixed(2),r.avg==null?"—":r.avg.toFixed(2),r.rank||"—",status,"",""].forEach((v,j)=>{const td=document.createElement("td");td.textContent=v;if(j===3)td.className=status==="PASSED"?"pass":status==="FAILED"?"fail":"incomplete";tr.append(td)});
+    body.append(tr);
+  });
+}
+$("refresh").addEventListener("click",load);$("year").addEventListener("change",load);$("grade").addEventListener("change",render);$("section").addEventListener("change",render);$("search").addEventListener("input",render);$("print").addEventListener("click",()=>window.print());
+$("csv").addEventListener("click",()=>{
+  const data=[["No.","Student ID","Student Name","Grade","Section","Stream","Sum","Average","Rank","Condition"],...rows.map((r,i)=>[i+1,r.s.student_code,r.s.full_name,r.s.grade_level,r.s.section,r.s.stream,r.sum??"",r.avg??"",r.rank??"",r.complete?(r.avg>=50?"PASSED":"FAILED"):"INCOMPLETE"])];
+  const blob=new Blob(["\uFEFF"+data.map(x=>x.map(csv).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="CHELENQO_Grade_11_12_Social_Academic_Roster.csv";a.click();URL.revokeObjectURL(url);
+});
+(async()=>{try{if(await requireAdmin())await load()}catch(e){setStatus("Could not load roster: "+e.message)}})();
+</script>
+</body>
+</html>
