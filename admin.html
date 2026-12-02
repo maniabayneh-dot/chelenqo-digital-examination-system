@@ -135,7 +135,7 @@ window.addEventListener("error",function(e){
 <section id="transcriptCard" class="card hidden"><div class="topline no-print"><div><h2>Student Transcript</h2><p id="transcriptMeta" class="muted"></p></div><button id="closeTranscriptButton" type="button" class="secondary">Close transcript</button></div><div id="transcriptPreview"></div><div class="actions no-print" style="margin-top:14px"><button id="printTranscriptButton" type="button">Print / Save Transcript as PDF</button></div><p id="transcriptMessage" class="message" role="status" aria-live="polite"></p></section>
 
 <section id="academicCard" class="card hidden">
-<div class="topline"><div><h2>Academic Roster</h2><p class="muted">Enter Semester I and Semester II marks. Totals, averages, ranks and pass/fail status are calculated automatically.</p></div>
+<div class="topline"><div><h2>Academic Roster</h2><p class="muted">Enter Semester I and Semester II marks. Each semester has its own horizontal Total, Average and Rank. Annual subject averages, Total, Average and Rank are calculated automatically.</p></div>
 <div class="actions no-print"><button id="academicRefreshButton" type="button">Refresh academic roster</button><button id="academicPrintButton" type="button" class="secondary">Print academic roster</button><button id="academicCsvButton" type="button" class="secondary">Export CSV</button></div></div>
 <div class="academic-controls no-print">
 <div><label for="academicYearFilter">Academic year</label><input id="academicYearFilter" value="2026"></div>
@@ -584,143 +584,71 @@ function academicAnnual(i){
   return Number(((Number(i.i)+Number(i.ii))/2).toFixed(2));
 }
 function renderAcademicRoster(){
-  const grade=$("academicGradeFilter").value;
-  const section=$("academicSectionFilter").value;
-  const stream=$("academicStreamFilter").value;
+  const grade=$("academicGradeFilter").value, section=$("academicSectionFilter").value, stream=$("academicStreamFilter").value;
   const students=academicStudents.filter(s=>
-    (!grade||String(s.grade_level)===grade)&&
-    (!section||s.section===section)&&
-    (!stream||String(s.stream||"General")===stream)
+    (!grade||String(s.grade_level)===grade)&&(!section||s.section===section)&&(!stream||String(s.stream||"General")===stream)
   );
+  const head=$("academicHead"),body=$("academicBody"); head.replaceChildren(); body.replaceChildren(); academicRows=[];
+  if(!students.length){body.innerHTML="<tr><td colspan='40'>No students match the selected Grade, Section and Stream filters.</td></tr>";return;}
 
-  const head=$("academicHead"),body=$("academicBody");
-  head.replaceChildren();body.replaceChildren();academicRows=[];
-  if(!students.length){
-    body.innerHTML="<tr><td colspan='30'>No students match the selected Grade, Section and Stream filters.</td></tr>";
-    return;
-  }
-
-  // Keep subjects grouped by grade. When multiple grades are displayed,
-  // the roster uses the union of the relevant grade subjects.
   const subjects=[...new Map(students.flatMap(academicStudentSubjects).map(s=>[s.id,s])).values()];
   const h1=document.createElement("tr");
-  ["No.","Student ID","Student Name","Sex","Age","Grade","Section","Stream"].forEach(x=>{
-    const th=document.createElement("th");th.rowSpan=2;th.textContent=x;h1.append(th);
-  });
-  subjects.forEach(s=>{
-    const th=document.createElement("th");th.colSpan=3;th.textContent=s.subject_name;h1.append(th);
-  });
-  ["Sum","Average","Rank","Condition","Absent","Remark","Signature"].forEach(x=>{
-    const th=document.createElement("th");th.rowSpan=2;th.textContent=x;h1.append(th);
-  });
+  ["No.","Student ID","Student Name","Sex","Age","Grade","Section","Stream"].forEach(x=>{const th=document.createElement("th");th.rowSpan=2;th.textContent=x;h1.append(th);});
+  subjects.forEach(s=>{const th=document.createElement("th");th.colSpan=3;th.textContent=s.subject_name;h1.append(th);});
+  ["Semester I","Semester II","Annual"].forEach(x=>{const th=document.createElement("th");th.colSpan=3;th.textContent=x;h1.append(th);});
+  ["Condition","Absent","Remark","Signature"].forEach(x=>{const th=document.createElement("th");th.rowSpan=2;th.textContent=x;h1.append(th);});
   head.append(h1);
 
   const h2=document.createElement("tr");
-  subjects.forEach(()=>["Sem I","Sem II","Annual"].forEach(x=>{
-    const th=document.createElement("th");th.textContent=x;h2.append(th);
-  }));
+  subjects.forEach(()=>["Sem I","Sem II","Annual"].forEach(x=>{const th=document.createElement("th");th.textContent=x;h2.append(th);}));
+  ["Total","Average","Rank","Total","Average","Rank","Total","Average","Rank"].forEach(x=>{const th=document.createElement("th");th.textContent=x;h2.append(th);});
   head.append(h2);
 
   const rows=students.map(student=>{
-    const subs=academicStudentSubjects(student);
-    const items=subs.map(sub=>{
-      const i=markValue(student.id,sub.id,"Semester I");
-      const ii=markValue(student.id,sub.id,"Semester II");
+    const items=academicStudentSubjects(student).map(sub=>{
+      const i=markValue(student.id,sub.id,"Semester I"), ii=markValue(student.id,sub.id,"Semester II");
       return {sub,i,ii,annual:academicAnnual({i,ii})};
     });
-    const complete=items.length>0&&items.every(x=>x.annual!=null);
-    const annuals=items.map(x=>x.annual).filter(v=>v!=null);
-    const sum=annuals.reduce((a,x)=>a+x,0);
-    const average=complete&&annuals.length?Number((sum/annuals.length).toFixed(2)):null;
-    return {
-      student,items,complete,sum,average,
-      passed:complete&&average>=50,
-      rank:null,
-      absent:"",
-      remark:complete?(average>=50?"Satisfactory":"Needs improvement"):"Incomplete",
-      signature:""
-    };
+    const iv=items.map(x=>x.i).filter(v=>v!=null), iiv=items.map(x=>x.ii).filter(v=>v!=null), av=items.map(x=>x.annual).filter(v=>v!=null);
+    const iComplete=items.length>0&&items.every(x=>x.i!=null), iiComplete=items.length>0&&items.every(x=>x.ii!=null), annualComplete=items.length>0&&items.every(x=>x.annual!=null);
+    const iSum=iv.reduce((a,x)=>a+x,0), iiSum=iiv.reduce((a,x)=>a+x,0), annualSum=av.reduce((a,x)=>a+x,0);
+    const iAverage=iv.length?Number((iSum/iv.length).toFixed(2)):null, iiAverage=iiv.length?Number((iiSum/iiv.length).toFixed(2)):null;
+    const average=annualComplete&&av.length?Number((annualSum/av.length).toFixed(2)):null;
+    return {student,items,iComplete,iiComplete,annualComplete,iSum,iAverage,iiSum,iiAverage,sum:annualSum,average,passed:annualComplete&&average>=50,iRank:null,iiRank:null,annualRank:null,absent:"",remark:annualComplete?(average>=50?"Satisfactory":"Needs improvement"):"Incomplete",signature:""};
   });
 
-  const ranked=rows.filter(r=>r.complete).sort((a,b)=>b.average-a.average);
-  let last=null,rank=0;
-  ranked.forEach((r,i)=>{
-    if(last===null||r.average!==last)rank=i+1;
-    r.rank=rank;last=r.average;
-  });
+  const rankPeriod=(key,completeKey,rankKey)=>{
+    const ranked=rows.filter(r=>r[completeKey]&&r[key]!=null).sort((a,b)=>b[key]-a[key]);
+    let last=null,rank=0;
+    ranked.forEach((r,i)=>{if(last===null||r[key]!==last)rank=i+1;r[rankKey]=rank;last=r[key];});
+  };
+  rankPeriod("iAverage","iComplete","iRank");
+  rankPeriod("iiAverage","iiComplete","iiRank");
+  rankPeriod("average","annualComplete","annualRank");
   academicRows=rows;
 
   rows.forEach((r,i)=>{
     const tr=document.createElement("tr");
-    const base=[
-      i+1,r.student.student_code||"—",r.student.full_name||"—",
-      r.student.sex||"—",r.student.age??"—",r.student.grade_level||"—",
-      r.student.section||"—",r.student.stream||"General"
-    ];
-    base.forEach((v,j)=>{
-      const td=document.createElement("td");
-      td.textContent=String(v);
-      if(j===1)td.className="student-id";
-      if(j===2)td.className="student-name";
-      tr.append(td);
+    [i+1,r.student.student_code||"—",r.student.full_name||"—",r.student.sex||"—",r.student.age??"—",r.student.grade_level||"—",r.student.section||"—",r.student.stream||"General"].forEach((v,j)=>{
+      const td=document.createElement("td");td.textContent=String(v);if(j===1)td.className="student-id";if(j===2)td.className="student-name";tr.append(td);
     });
-
     subjects.forEach(sub=>{
-      const item=r.items.find(x=>x.sub.id===sub.id);
-      const applicable=Number(sub.grade_level)===Number(r.student.grade_level);
-
+      const item=r.items.find(x=>x.sub.id===sub.id), applicable=Number(sub.grade_level)===Number(r.student.grade_level);
       [["Semester I",item?.i],["Semester II",item?.ii]].forEach(([semester,v])=>{
         const td=document.createElement("td");
         if(!applicable){td.textContent="—";tr.append(td);return;}
-        const input=document.createElement("input");
-        input.className="mark-input";
-        input.type="number";input.min="0";input.max="100";input.step="0.01";
-        input.value=v==null?"":v;
-        input.dataset.studentId=r.student.id;
-        input.dataset.subjectId=sub.id;
-        input.dataset.semester=semester;
-        input.addEventListener("change",saveAcademicMark);
-        td.append(input);tr.append(td);
+        const input=document.createElement("input");input.className="mark-input";input.type="number";input.min="0";input.max="100";input.step="0.01";input.value=v==null?"":v;
+        input.dataset.studentId=r.student.id;input.dataset.subjectId=sub.id;input.dataset.semester=semester;input.addEventListener("change",saveAcademicMark);td.append(input);tr.append(td);
       });
-
-      const annualTd=document.createElement("td");
-      annualTd.className="annual-cell";
-      annualTd.textContent=!applicable?"—":(item?.annual==null?"—":item.annual.toFixed(2));
-      tr.append(annualTd);
+      const annualTd=document.createElement("td");annualTd.className="annual-cell";annualTd.textContent=!applicable?"—":(item?.annual==null?"—":item.annual.toFixed(2));tr.append(annualTd);
     });
-
-    [
-      r.complete?r.sum.toFixed(2):"—",
-      r.average==null?"—":r.average.toFixed(2),
-      r.rank||"—",
-      r.complete?(r.passed?"PASS":"FAIL"):"INCOMPLETE"
-    ].forEach((v,j)=>{
-      const td=document.createElement("td");
-      td.textContent=v;
-      if(j===3)td.className=v==="PASS"?"status-pass":v==="FAIL"?"status-fail":"status-incomplete";
-      tr.append(td);
-    });
-
-    const absentTd=document.createElement("td");
-    const absentInput=document.createElement("input");
-    absentInput.className="small-input";
-    absentInput.placeholder="—";
-    absentInput.title="Use this column for printed/manual absence information.";
-    absentTd.append(absentInput);tr.append(absentTd);
-
-    const remarkTd=document.createElement("td");
-    const remarkInput=document.createElement("input");
-    remarkInput.className="small-input";
-    remarkInput.value=r.remark;
-    remarkInput.title="Remark is calculated automatically; you may edit it for printing.";
-    remarkTd.append(remarkInput);tr.append(remarkTd);
-
-    const sigTd=document.createElement("td");
-    const sigInput=document.createElement("input");
-    sigInput.className="small-input";
-    sigInput.placeholder="Signature";
-    sigTd.append(sigInput);tr.append(sigTd);
-
+    [[r.iSum,r.iAverage,r.iRank],[r.iiSum,r.iiAverage,r.iiRank],[r.sum,r.average,r.annualRank]].forEach(group=>group.forEach((v,j)=>{
+      const td=document.createElement("td");td.textContent=v==null?"—":(j===2?String(v):Number(v).toFixed(2));if(j===2)td.className="rank-cell";tr.append(td);
+    }));
+    const conditionTd=document.createElement("td");conditionTd.textContent=r.annualComplete?(r.passed?"PASS":"FAIL"):"INCOMPLETE";conditionTd.className=r.annualComplete?(r.passed?"status-pass":"status-fail"):"status-incomplete";tr.append(conditionTd);
+    const absentTd=document.createElement("td"),absentInput=document.createElement("input");absentInput.className="small-input";absentInput.placeholder="—";absentTd.append(absentInput);tr.append(absentTd);
+    const remarkTd=document.createElement("td"),remarkInput=document.createElement("input");remarkInput.className="small-input";remarkInput.value=r.remark;remarkTd.append(remarkInput);tr.append(remarkTd);
+    const sigTd=document.createElement("td"),sigInput=document.createElement("input");sigInput.className="small-input";sigInput.placeholder="Signature";sigTd.append(sigInput);tr.append(sigTd);
     body.append(tr);
   });
 }
@@ -773,39 +701,15 @@ $("academicPrintButton").addEventListener("click",()=>{
   setTimeout(()=>document.title=oldTitle,1000);
 });
 $("academicCsvButton").addEventListener("click",()=>{
-  const rows=[[
-    "No.","Student ID","Student Name","Sex","Age","Grade","Section","Stream"
-  ]];
-
+  const rows=[["No.","Student ID","Student Name","Sex","Age","Grade","Section","Stream"]];
   academicRows.forEach((r,i)=>{
-    const line=[
-      i+1,r.student.student_code,r.student.full_name,r.student.sex,r.student.age,
-      r.student.grade_level,r.student.section,r.student.stream||"General"
-    ];
-    academicSubjects.forEach(sub=>{
-      const item=r.items.find(x=>x.sub.id===sub.id);
-      line.push(item?.i??"",item?.ii??"",item?.annual??"");
-    });
-    line.push(
-      r.complete?r.sum.toFixed(2):"",
-      r.average==null?"":r.average.toFixed(2),
-      r.rank||"",
-      r.complete?(r.passed?"PASS":"FAIL"):"INCOMPLETE",
-      r.absent||"",
-      r.remark||"",
-      r.signature||""
-    );
+    const line=[i+1,r.student.student_code,r.student.full_name,r.student.sex,r.student.age,r.student.grade_level,r.student.section,r.student.stream||"General"];
+    academicSubjects.forEach(sub=>{const item=r.items.find(x=>x.sub.id===sub.id);line.push(item?.i??"",item?.ii??"",item?.annual??"");});
+    line.push(r.iSum.toFixed(2),r.iAverage==null?"":r.iAverage.toFixed(2),r.iRank||"",r.iiSum.toFixed(2),r.iiAverage==null?"":r.iiAverage.toFixed(2),r.iiRank||"",r.sum.toFixed(2),r.average==null?"":r.average.toFixed(2),r.annualRank||"",r.annualComplete?(r.passed?"PASS":"FAIL"):"INCOMPLETE",r.absent||"",r.remark||"",r.signature||"");
     rows.push(line);
   });
-
-  const blob=new Blob(
-    ["\uFEFF"+rows.map(x=>x.map(safeCsv).join(",")).join("\r\n")],
-    {type:"text/csv;charset=utf-8"}
-  );
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement("a");
-  a.href=url;a.download="CHELENQO_Academic_Roster_Grades_9-12.csv";
-  a.click();URL.revokeObjectURL(url);
+  const blob=new Blob(["\\uFEFF"+rows.map(x=>x.map(safeCsv).join(",")).join("\\r\\n")],{type:"text/csv;charset=utf-8"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="CHELENQO_Academic_Roster_Grades_9-12.csv";a.click();URL.revokeObjectURL(url);
 });
 function bootTurnstile(){
   renderLoginCaptcha();
