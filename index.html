@@ -212,7 +212,25 @@ window.addEventListener("error",function(e){
   <p id="transcriptMessage" role="status"></p>
 </div>
 </div>
-<h3>Create an examination</h3>
+<section id="teacherAssignmentSection" class="item">
+<h3>Teacher Subject Assignments</h3>
+<p class="muted">Assign a CHELENQO teacher to the subject they are responsible for preparing. The teacher will then see only their assigned subjects when creating examinations.</p>
+<div class="grid">
+<div>
+<label for="assignmentTeacher">Teacher</label>
+<select id="assignmentTeacher"><option value="">Select teacher</option></select>
+</div>
+<div>
+<label for="assignmentSubject">Subject</label>
+<select id="assignmentSubject"><option value="">Select subject</option></select>
+</div>
+</div>
+<button id="assignTeacherButton" type="button" class="primary">Assign Teacher to Subject</button>
+<button id="refreshAssignmentsButton" type="button" class="secondary">Refresh Assignments</button>
+<p id="assignmentMessage" role="status"></p>
+<div id="teacherAssignmentsList"></div>
+</section>
+<hr><h3>Create an examination</h3>
 <form id="examForm">
 <div class="grid">
 <div><label for="examGrade">Grade</label><select id="examGrade" required><option value="">Select grade</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select></div>
@@ -683,6 +701,9 @@ $("teacherTab").addEventListener("click",async()=>{
   showPanel("teacherPanel");
   await loadSubjects();
   await renderExamList();
+  if(currentRole==="admin"){
+   try{await loadTeacherAssignments();}catch(err){message("assignmentMessage",err.message||"Could not load teacher assignments.");}
+  }
 });
 
 $("resultsTab").addEventListener("click",async()=>{
@@ -1051,6 +1072,90 @@ function fillSubjectOptions(){
 $("examGrade").addEventListener("change",fillSubjectOptions);
 
 
+async function loadTeacherAssignments(){
+ if(currentRole!=="admin")throw Error("Administrator sign-in required.");
+ const [teachersResult,subjectsResult,assignmentsResult]=await Promise.all([
+  db.from("profiles").select("id,full_name,grade_level,section,stream").eq("role","teacher").eq("school_id",REQUIRED_SCHOOL_ID).order("full_name"),
+  db.from("subjects").select("id,subject_name,grade_level").order("grade_level").order("subject_name"),
+  db.from("teacher_subject_assignments").select("id,teacher_id,subject_id,created_at").order("created_at",{ascending:false})
+ ]);
+ if(teachersResult.error)throw teachersResult.error;
+ if(subjectsResult.error)throw subjectsResult.error;
+ if(assignmentsResult.error)throw assignmentsResult.error;
+ const teachers=teachersResult.data||[], subjects=subjectsResult.data||[], assignments=assignmentsResult.data||[];
+ const teacherSelect=$("assignmentTeacher"), subjectSelect=$("assignmentSubject");
+ teacherSelect.innerHTML='<option value="">Select teacher</option>';
+ teachers.forEach(t=>{
+  const o=document.createElement("option");
+  o.value=t.id;
+  o.textContent=(t.full_name||"Unnamed teacher")+" — Grade "+(t.grade_level||"")+" "+(t.section||"");
+  teacherSelect.append(o);
+ });
+ subjectSelect.innerHTML='<option value="">Select subject</option>';
+ subjects.forEach(s=>{
+  const o=document.createElement("option");
+  o.value=s.id;
+  o.textContent="Grade "+s.grade_level+" — "+s.subject_name;
+  subjectSelect.append(o);
+ });
+ const teacherMap=Object.fromEntries(teachers.map(t=>[t.id,t]));
+ const subjectMap=Object.fromEntries(subjects.map(s=>[s.id,s]));
+ const box=$("teacherAssignmentsList");
+ box.innerHTML="";
+ if(!assignments.length){
+  box.innerHTML='<p class="muted">No teacher subject assignments have been created yet.</p>';
+  return;
+ }
+ assignments.forEach(a=>{
+  const item=document.createElement("div");item.className="item";
+  const t=teacherMap[a.teacher_id], s=subjectMap[a.subject_id];
+  const label=document.createElement("strong");
+  label.textContent=(t?.full_name||"Unknown teacher")+" — Grade "+(s?.grade_level||"")+" "+(s?.subject_name||"Unknown subject");
+  const remove=document.createElement("button");
+  remove.type="button";remove.className="danger";remove.textContent="Remove";
+  remove.addEventListener("click",async()=>{
+   if(!confirm("Remove this teacher's subject assignment?"))return;
+   remove.disabled=true;
+   try{
+    const {error}=await db.from("teacher_subject_assignments").delete().eq("id",a.id);
+    if(error)throw error;
+    message("assignmentMessage","Assignment removed.","success");
+    await loadTeacherAssignments();
+   }catch(err){
+    remove.disabled=false;
+    message("assignmentMessage",err.message||"Could not remove assignment.");
+   }
+  });
+  item.append(label,remove);
+  box.append(item);
+ });
+}
+async function assignTeacherToSubject(){
+ try{
+  if(currentRole!=="admin"||!await refreshAdmin())throw Error("Administrator sign-in required.");
+  const teacherId=$("assignmentTeacher").value, subjectId=$("assignmentSubject").value;
+  if(!teacherId||!subjectId)throw Error("Select both a teacher and a subject.");
+  const {data:existing,error:checkError}=await db.from("teacher_subject_assignments").select("id").eq("teacher_id",teacherId).eq("subject_id",subjectId).maybeSingle();
+  if(checkError)throw checkError;
+  if(existing)throw Error("This teacher is already assigned to this subject.");
+  const {data:{user}}=await db.auth.getUser();
+  const {error}=await db.from("teacher_subject_assignments").insert({
+   teacher_id:teacherId,subject_id:subjectId,assigned_by:user?.id||null
+  });
+  if(error)throw error;
+  message("assignmentMessage","Teacher assigned successfully. The teacher can now prepare examinations for this subject.","success");
+  $("assignmentTeacher").value="";
+  $("assignmentSubject").value="";
+  await loadTeacherAssignments();
+ }catch(err){
+  message("assignmentMessage",err.message||"Could not assign teacher to subject.");
+ }
+}
+$("assignTeacherButton").addEventListener("click",assignTeacherToSubject);
+$("refreshAssignmentsButton").addEventListener("click",async()=>{
+ try{await loadTeacherAssignments();message("assignmentMessage","Teacher assignments refreshed.","success");}
+ catch(err){message("assignmentMessage",err.message||"Could not load teacher assignments.");}
+});
 function parseWordExamText(source){
  const lines=source.replace(/\r/g,"").split("\n").map(x=>x.trim()).filter(Boolean);
  const qs=[];const answerKey={};let current=null,readingAnswers=false;
