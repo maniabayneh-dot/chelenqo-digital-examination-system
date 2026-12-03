@@ -97,7 +97,7 @@ let currentUser=null, subjects=[], exams=[];
 
 const $=id=>document.getElementById(id);
 function msg(id,text,ok=false){$(id).textContent=text;$(id).className="status "+(ok?"success":"error");}
-function esc(v){return String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":""} [c]||c));}
+function esc(v){return String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]||c));}
 
 async function getTeacher(){
   const {data:{user},error}=await supabase.auth.getUser();
