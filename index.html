@@ -1490,17 +1490,17 @@ async function renderExamList(){
    previewBtn.textContent="Preview Exam";
    previewBtn.addEventListener("click",()=>previewExam(ex));
    item.append(previewBtn);
-   const btn=document.createElement("button");btn.type="button";btn.className=ex.is_published?"secondary":"primary";btn.textContent=ex.is_published?"Unpublish":"Publish";
-   if(currentRole!=="admin"){
-    btn.classList.add("hidden");
+   if(currentRole==="admin"){
+    const btn=document.createElement("button");btn.type="button";btn.className=ex.is_published?"secondary":"primary";btn.textContent=ex.is_published?"Unpublish":"Publish";
+    btn.addEventListener("click",async()=>{
+     try{const {error}=await db.rpc("publish_teacher_exam",{p_exam_id:ex.id,p_publish:!ex.is_published});if(error)throw error;await renderExamList();}
+     catch(err){alert(err.message||"Could not change publication status.");}
+    });
+    item.append(btn);
    }
-   btn.addEventListener("click",async()=>{
-    try{const {error}=await db.rpc("publish_teacher_exam",{p_exam_id:ex.id,p_publish:!ex.is_published});if(error)throw error;await renderExamList();}
-    catch(err){alert(err.message||"Could not change publication status.");}
-   });item.append(btn);box.append(item);
+   box.append(item);
   });
   if(!data?.length)box.textContent="No examinations have been created.";
- }catch(err){box.textContent=err.message||"Could not load examinations.";}
 }
 function getResultGradeValue(){
  const select=$("resultGrade");
