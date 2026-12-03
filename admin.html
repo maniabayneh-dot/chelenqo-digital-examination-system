@@ -215,9 +215,26 @@ function setMessage(id,text,success=false){
   const el=$(id); el.textContent=text; el.className=success?"message success":"message";
 }
 function showLogin(message=""){
-  $("loginCard").classList.remove("hidden");$("resetCard").classList.add("hidden");$("recoveryCard").classList.add("hidden");
-  $("rosterCard").classList.add("hidden");$("academicCard").classList.add("hidden");
+  $("loginCard").classList.remove("hidden");
+  $("resetCard").classList.add("hidden");
+  $("recoveryCard").classList.add("hidden");
+  $("rosterCard").classList.add("hidden");
+  $("academicCard").classList.add("hidden");
   setMessage("loginMessage",message,false);
+
+  loginCaptchaToken="";
+
+  if(window.turnstile && loginCaptchaWidget!==null){
+    try{
+      window.turnstile.remove(loginCaptchaWidget);
+    }catch(e){}
+    loginCaptchaWidget=null;
+  }
+
+  $("loginCaptcha").innerHTML="";
+  $("loginCaptchaStatus").textContent=
+    "Loading Cloudflare security verification...";
+
   renderLoginCaptcha();
 }
 function showResetCard(){
