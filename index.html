@@ -1418,7 +1418,7 @@ async function previewExam(ex){
   const questionsBox=$("examPreviewQuestions");
   questionsBox.textContent="Loading questions…";
   $("examPreviewTitle").textContent=ex.title||"Exam Preview";
-  $("examPreviewMeta").textContent=`Grade ${ex.grade_level} | ${ex.duration_minutes} minutes | ${ex.total_marks} marks | ${ex.is_published?"Published":"Unpublished"}`;
+  $("examPreviewMeta").textContent=`Grade ${ex.grade_level} | ${ex.duration_minutes} minutes | ${ex.total_marks} marks | ${ex.is_published?"Published":(ex.approval_status==="submitted"?"Pending Approval":(ex.approval_status==="rejected"?"Rejected":"Draft"))}`;
   panel.classList.remove("hidden");
   panel.scrollIntoView({behavior:"smooth",block:"start"});
   const {data:previewRows,error:previewError}=await db.rpc("get_teacher_exam_preview",{p_exam_id:ex.id});
@@ -1472,35 +1472,65 @@ async function previewExam(ex){
   $("examPreviewQuestions").textContent=err.message||"Could not load exam questions.";
  }
 }
+async function submitExamForApproval(examId){
+ try{
+  if(!await refreshAdmin()||currentRole!=="teacher")throw Error("Teacher sign-in required.");
+  const {error}=await db.rpc("submit_teacher_exam_for_approval",{p_exam_id:examId});
+  if(error)throw error;
+  message("teacherMessage","Examination submitted to the administrator for approval.","success");
+  await renderExamList();
+ }catch(err){
+  message("teacherMessage",err.message||"Could not submit the examination for approval.","error");
+ }
+}
 async function renderExamList(){
  const box=$("examList");box.textContent="Loading…";
  try{
   if(!await refreshAdmin()||!["admin","teacher"].includes(currentRole))throw Error("Authorized teacher or administrator sign-in required.");
-  const {data,error}=await db.from("exams").select("id,title,grade_level,duration_minutes,total_marks,is_published,subject_id,semester,academic_year,created_by").order("created_at",{ascending:false});if(error)throw error;
+  const {data,error}=await db.from("exams").select("id,title,grade_level,duration_minutes,total_marks,is_published,approval_status,subject_id,semester,academic_year,created_by").order("created_at",{ascending:false});
+  if(error)throw error;
   const {data:subs,error:se}=await db.from("subjects").select("id,subject_name");if(se)throw se;
-  const names=Object.fromEntries((subs||[]).map(s=>[s.id,s.subject_name]));box.innerHTML="";
+  const names=Object.fromEntries((subs||[]).map(s=>[s.id,s.subject_name]));
+  box.innerHTML="";
   (data||[]).forEach(ex=>{
    const item=document.createElement("div");item.className="item";
-   const title=document.createElement("strong");title.textContent=`Grade ${ex.grade_level} — ${names[ex.subject_id]||"Subject"}: ${ex.title}`;
-   const detail=document.createElement("p");detail.className="muted";detail.textContent=ex.duration_minutes+" minutes | "+ex.total_marks+" marks | "+(ex.semester||"Semester not set")+" | "+(ex.academic_year||"Academic year not set")+" | "+(ex.is_published?"Published":"Unpublished");
+   const title=document.createElement("strong");
+   title.textContent=`Grade ${ex.grade_level} — ${names[ex.subject_id]||"Subject"}: ${ex.title}`;
+   const status=ex.is_published?"Published":(ex.approval_status==="submitted"?"Pending Administrator Approval":(ex.approval_status==="rejected"?"Rejected":"Draft"));
+   const detail=document.createElement("p");detail.className="muted";
+   detail.textContent=ex.duration_minutes+" minutes | "+ex.total_marks+" marks | "+(ex.semester||"Semester not set")+" | "+(ex.academic_year||"Academic year not set")+" | "+status;
    item.append(title,detail);
    const previewBtn=document.createElement("button");
-   previewBtn.type="button";
-   previewBtn.className="primary";
-   previewBtn.textContent="Preview Exam";
-   previewBtn.addEventListener("click",()=>previewExam(ex));
-   item.append(previewBtn);
+   previewBtn.type="button";previewBtn.className="primary";previewBtn.textContent="Preview Exam";
+   previewBtn.addEventListener("click",()=>previewExam(ex));item.append(previewBtn);
+   if(currentRole==="teacher" && !ex.is_published && ex.created_by===currentUser?.id){
+    if(ex.approval_status==="draft" || ex.approval_status==="rejected"){
+     const submitBtn=document.createElement("button");
+     submitBtn.type="button";submitBtn.className="primary";submitBtn.textContent="Submit for Administrator Approval";
+     submitBtn.addEventListener("click",async()=>{
+      if(!confirm("Submit this examination to the administrator for approval?"))return;
+      await submitExamForApproval(ex.id);
+     });
+     item.append(submitBtn);
+    }
+   }
    if(currentRole==="admin"){
-    const btn=document.createElement("button");btn.type="button";btn.className=ex.is_published?"secondary":"primary";btn.textContent=ex.is_published?"Unpublish":"Publish";
+    const btn=document.createElement("button");btn.type="button";
+    btn.className=ex.is_published?"secondary":"primary";
+    btn.textContent=ex.is_published?"Unpublish":"Approve & Publish";
     btn.addEventListener("click",async()=>{
-     try{const {error}=await db.rpc("publish_teacher_exam",{p_exam_id:ex.id,p_publish:!ex.is_published});if(error)throw error;await renderExamList();}
-     catch(err){alert(err.message||"Could not change publication status.");}
+     try{
+      const {error}=await db.rpc("publish_teacher_exam",{p_exam_id:ex.id,p_publish:!ex.is_published});
+      if(error)throw error;
+      await renderExamList();
+     }catch(err){alert(err.message||"Could not change publication status.");}
     });
     item.append(btn);
    }
    box.append(item);
   });
   if(!data?.length)box.textContent="No examinations have been created.";
+ }catch(err){box.textContent="";message("teacherMessage",err.message||"Could not load examinations.","error");}
 }
 function getResultGradeValue(){
  const select=$("resultGrade");
