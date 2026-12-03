@@ -1413,7 +1413,7 @@ async function generateStudentTranscript(student){
 }
 async function previewExam(ex){
  try{
-  if(currentRole!=="admin"||!await refreshAdmin())throw Error("Administrator sign-in required.");
+  if(!await refreshAdmin()||!["admin","teacher"].includes(currentRole))throw Error("Authorized teacher or administrator sign-in required.");
   const panel=$("examPreviewPanel");
   const questionsBox=$("examPreviewQuestions");
   questionsBox.textContent="Loading questions…";
@@ -1421,15 +1421,20 @@ async function previewExam(ex){
   $("examPreviewMeta").textContent=`Grade ${ex.grade_level} | ${ex.duration_minutes} minutes | ${ex.total_marks} marks | ${ex.is_published?"Published":"Unpublished"}`;
   panel.classList.remove("hidden");
   panel.scrollIntoView({behavior:"smooth",block:"start"});
-  const {data:q,error}=await db.from("exam_questions")
-   .select("id,question_text,options,marks,question_order")
-   .eq("exam_id",ex.id).order("question_order");
-  if(error)throw error;
+  const {data:previewRows,error:previewError}=await db.rpc("get_teacher_exam_preview",{p_exam_id:ex.id});
+  if(previewError)throw previewError;
+  const q=(previewRows||[]).map(r=>({
+    id:r.question_id,
+    question_text:r.question_text,
+    options:r.options,
+    marks:r.marks,
+    question_order:r.question_order
+  }));
   if(!q?.length){questionsBox.textContent="This examination has no questions.";return;}
-  const questionIds=q.map(item=>item.id);
-  const {data:keys,error:keyError}=await db.rpc("get_admin_exam_answer_keys",{p_exam_id:ex.id});
-  if(keyError)throw keyError;
-  const answerKeys=Object.fromEntries((keys||[]).map(k=>[k.question_id,k]));
+  const answerKeys=Object.fromEntries((previewRows||[]).map(r=>[r.question_id,{
+    correct_option:r.correct_option,
+    explanation:r.explanation
+  }]));
   questionsBox.innerHTML="";
   q.forEach((question,index)=>{
    const card=document.createElement("div");
@@ -1470,8 +1475,8 @@ async function previewExam(ex){
 async function renderExamList(){
  const box=$("examList");box.textContent="Loading…";
  try{
-  if(currentRole!=="admin"||!await refreshAdmin())throw Error("Administrator sign-in required.");
-  const {data,error}=await db.from("exams").select("id,title,grade_level,duration_minutes,total_marks,is_published,subject_id,semester,academic_year").order("created_at",{ascending:false});if(error)throw error;
+  if(!await refreshAdmin()||!["admin","teacher"].includes(currentRole))throw Error("Authorized teacher or administrator sign-in required.");
+  const {data,error}=await db.from("exams").select("id,title,grade_level,duration_minutes,total_marks,is_published,subject_id,semester,academic_year,created_by").order("created_at",{ascending:false});if(error)throw error;
   const {data:subs,error:se}=await db.from("subjects").select("id,subject_name");if(se)throw se;
   const names=Object.fromEntries((subs||[]).map(s=>[s.id,s.subject_name]));box.innerHTML="";
   (data||[]).forEach(ex=>{
@@ -1486,6 +1491,9 @@ async function renderExamList(){
    previewBtn.addEventListener("click",()=>previewExam(ex));
    item.append(previewBtn);
    const btn=document.createElement("button");btn.type="button";btn.className=ex.is_published?"secondary":"primary";btn.textContent=ex.is_published?"Unpublish":"Publish";
+   if(currentRole!=="admin"){
+    btn.classList.add("hidden");
+   }
    btn.addEventListener("click",async()=>{
     try{const {error}=await db.rpc("publish_teacher_exam",{p_exam_id:ex.id,p_publish:!ex.is_published});if(error)throw error;await renderExamList();}
     catch(err){alert(err.message||"Could not change publication status.");}
