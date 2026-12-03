@@ -438,7 +438,16 @@ async function createTeacherAccount(){
     $("teacherSection").value="";
     await loadTeachers();
   }catch(e){
-    setMessage("teacherMessage",e.message||"Could not create teacher account.");
+    let detail=e?.message||"Could not create teacher account.";
+    // Supabase FunctionsHttpError keeps the function's JSON response in context.
+    try{
+      const response=e?.context;
+      if(response&&typeof response.clone==="function"){
+        const payload=await response.clone().json();
+        if(payload?.error)detail=payload.error;
+      }
+    }catch(parseError){}
+    setMessage("teacherMessage",detail);
   }finally{
     b.disabled=false;b.textContent="Create Teacher Account";
   }
