@@ -127,6 +127,32 @@ window.addEventListener("error",function(e){
 </div>
 </div>
 </div>
+<div class="card no-print" id="teacherManagementCard">
+<div class="topline"><div><h2>Teacher Management</h2><p class="muted">Create teacher accounts and assign subjects. Teachers can prepare exams only for subjects assigned by an administrator.</p></div></div>
+<div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+<div><label for="teacherFullName">Teacher full name</label><input id="teacherFullName" placeholder="e.g. Abebe Kebede"></div>
+<div><label for="teacherEmail">Teacher email</label><input id="teacherEmail" type="email" placeholder="teacher@example.com"></div>
+<div><label for="teacherPassword">Temporary password</label><input id="teacherPassword" type="password" minlength="10" placeholder="At least 10 characters"></div>
+<div><label for="teacherGrade">Grade</label><select id="teacherGrade"><option>9</option><option>10</option><option>11</option><option>12</option></select></div>
+<div><label for="teacherSection">Section</label><input id="teacherSection" placeholder="A"></div>
+<div><label for="teacherStream">Stream</label><select id="teacherStream"><option>General</option><option>Natural Science</option><option>Social Science</option></select></div>
+</div>
+<div class="actions" style="margin-top:12px"><button id="createTeacherButton" type="button">Create Teacher Account</button></div>
+<p id="teacherMessage" class="message" role="status" aria-live="polite"></p>
+
+<hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
+
+<h3 style="margin:0 0 8px">Assign Subject to Teacher</h3>
+<div class="grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+<div><label for="assignmentTeacher">Teacher</label><select id="assignmentTeacher"><option value="">Select teacher</option></select></div>
+<div><label for="assignmentSubject">Subject</label><select id="assignmentSubject"><option value="">Select subject</option></select></div>
+<div style="display:flex;align-items:end"><button id="assignSubjectButton" type="button" style="width:100%">Assign Subject</button></div>
+</div>
+<p id="assignmentMessage" class="message" role="status" aria-live="polite"></p>
+
+<div class="tablewrap"><table style="min-width:820px"><thead><tr><th>No.</th><th>Teacher</th><th>Grade</th><th>Section</th><th>Stream</th><th>Assigned Subject</th><th>Action</th></tr></thead><tbody id="teacherBody"></tbody></table></div>
+</div>
+
 <div class="card"><div class="topline"><h2>Registered Students</h2><span id="visibleCount" class="muted"></span></div>
 <div class="tablewrap"><table><thead><tr><th>No.</th><th>Student ID</th><th>Full name</th><th>Grade</th><th>Section</th><th>Stream</th><th>Action</th></tr></thead><tbody id="rosterBody"></tbody></table></div>
 </div>
@@ -311,7 +337,130 @@ async function verifyAndShow(user){
   if(profile.role!=="admin"){await client.auth.signOut();throw new Error("This account is not an administrator.");}
   if(profile.school_id!==REQUIRED_SCHOOL_ID){await client.auth.signOut();throw new Error("This administrator is not assigned to CHELENQO.");}
   $("adminName").textContent="Signed in as "+(profile.full_name||user.email||"Administrator");
-  showRoster();await loadRoster();await loadAcademicRoster();
+  showRoster();await loadRoster();await loadTeachers();await loadAcademicRoster();
+}
+
+async function loadTeachers(){
+  const body=$("teacherBody");
+  const teacherSelect=$("assignmentTeacher");
+  const subjectSelect=$("assignmentSubject");
+  body.innerHTML="<tr><td colspan='7'>Loading teachers...</td></tr>";
+  try{
+    const [{data:teachers,error:teacherError},{data:assignments,error:assignmentError},{data:subjects,error:subjectError}]=await Promise.all([
+      client.from("profiles").select("id,full_name,grade_level,section,stream").eq("role","teacher").eq("school_id",REQUIRED_SCHOOL_ID).order("full_name"),
+      client.from("teacher_subject_assignments").select("id,teacher_id,subject_id,created_at,subjects(subject_name,grade_level)").order("created_at",{ascending:false}),
+      client.from("subjects").select("id,subject_name,grade_level").order("grade_level").order("subject_name")
+    ]);
+    if(teacherError)throw teacherError;
+    if(assignmentError)throw assignmentError;
+    if(subjectError)throw subjectError;
+
+    const teacherMap=new Map((teachers||[]).map(t=>[t.id,t]));
+    teacherSelect.replaceChildren(new Option("Select teacher",""));
+    (teachers||[]).forEach(t=>{
+      const label=t.full_name+" — Grade "+t.grade_level+(t.section?" / "+t.section:"");
+      teacherSelect.add(new Option(label,t.id));
+    });
+
+    subjectSelect.replaceChildren(new Option("Select subject",""));
+    (subjects||[]).forEach(s=>subjectSelect.add(new Option("Grade "+s.grade_level+" — "+s.subject_name,s.id)));
+
+    body.replaceChildren();
+    if(!(assignments||[]).length){
+      body.innerHTML="<tr><td colspan='7'>No teacher subject assignments yet.</td></tr>";
+      return;
+    }
+    (assignments||[]).forEach((a,i)=>{
+      const t=teacherMap.get(a.teacher_id);
+      const tr=document.createElement("tr");
+      [i+1,t?.full_name||"Unknown teacher",t?.grade_level??"—",t?.section||"—",t?.stream||"—",a.subjects?.subject_name?("Grade "+a.subjects.grade_level+" — "+a.subjects.subject_name):"—"].forEach(v=>{
+        const td=document.createElement("td");td.textContent=String(v);tr.append(td);
+      });
+      const td=document.createElement("td");
+      const b=document.createElement("button");b.type="button";b.className="danger";b.textContent="Remove";
+      b.dataset.assignmentId=a.id;b.addEventListener("click",removeTeacherAssignment);td.append(b);tr.append(td);
+      body.append(tr);
+    });
+  }catch(e){
+    body.innerHTML="<tr><td colspan='7'>Could not load teacher management: "+escapeHtml(e.message||String(e))+"</td></tr>";
+  }
+}
+function escapeHtml(v){
+  return String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+}
+function updateTeacherStreamOptions(){
+  const g=Number($("teacherGrade").value);
+  const stream=$("teacherStream");
+  const current=stream.value;
+  stream.replaceChildren();
+  if(g<=10){
+    stream.add(new Option("General","General"));
+  }else{
+    stream.add(new Option("Natural Science","Natural Science"));
+    stream.add(new Option("Social Science","Social Science"));
+  }
+  if([...stream.options].some(o=>o.value===current))stream.value=current;
+}
+async function createTeacherAccount(){
+  const b=$("createTeacherButton");
+  const full_name=$("teacherFullName").value.trim();
+  const email=$("teacherEmail").value.trim();
+  const password=$("teacherPassword").value;
+  const grade_level=Number($("teacherGrade").value);
+  const section=$("teacherSection").value.trim();
+  const stream=$("teacherStream").value;
+  b.disabled=true;b.textContent="Creating teacher...";
+  try{
+    const {data,error}=await client.functions.invoke("create-teacher-account",{body:{full_name,email,password,grade_level,section,stream}});
+    if(error)throw error;
+    if(!data?.success)throw new Error(data?.error||"Teacher account could not be created.");
+    setMessage("teacherMessage","Teacher account created successfully for "+data.teacher.full_name+". The teacher must use the temporary password for the first sign-in.",true);
+    $("teacherFullName").value="";
+    $("teacherEmail").value="";
+    $("teacherPassword").value="";
+    $("teacherSection").value="";
+    await loadTeachers();
+  }catch(e){
+    setMessage("teacherMessage",e.message||"Could not create teacher account.");
+  }finally{
+    b.disabled=false;b.textContent="Create Teacher Account";
+  }
+}
+async function assignTeacherSubject(){
+  const b=$("assignSubjectButton");
+  const teacher_id=$("assignmentTeacher").value;
+  const subject_id=$("assignmentSubject").value;
+  if(!teacher_id||!subject_id){setMessage("assignmentMessage","Select both a teacher and a subject.");return}
+  b.disabled=true;b.textContent="Assigning...";
+  try{
+    const {data:existing,error:existingError}=await client.from("teacher_subject_assignments").select("id").eq("teacher_id",teacher_id).eq("subject_id",subject_id).maybeSingle();
+    if(existingError)throw existingError;
+    if(existing){setMessage("assignmentMessage","That subject is already assigned to this teacher.");return}
+    const {data:userData}=await client.auth.getUser();
+    if(!userData?.user)throw new Error("Administrator session is no longer active.");
+    const {error}=await client.from("teacher_subject_assignments").insert({teacher_id,subject_id,assigned_by:userData.user.id});
+    if(error)throw error;
+    setMessage("assignmentMessage","Subject assigned successfully.",true);
+    $("assignmentTeacher").value="";
+    $("assignmentSubject").value="";
+    await loadTeachers();
+  }catch(e){
+    setMessage("assignmentMessage",e.message||"Could not assign the subject.");
+  }finally{
+    b.disabled=false;b.textContent="Assign Subject";
+  }
+}
+async function removeTeacherAssignment(e){
+  const id=e.currentTarget.dataset.assignmentId;
+  if(!id||!confirm("Remove this subject assignment?"))return;
+  try{
+    const {error}=await client.from("teacher_subject_assignments").delete().eq("id",id);
+    if(error)throw error;
+    setMessage("assignmentMessage","Subject assignment removed.",true);
+    await loadTeachers();
+  }catch(err){
+    setMessage("assignmentMessage",err.message||"Could not remove the assignment.");
+  }
 }
 
 async function loadRoster(){
@@ -537,6 +686,11 @@ window.chelenqoSignOut=function(e){
   window.location.replace("./index.html?logout=1");
   return false;
 };
+
+$("teacherGrade").addEventListener("change",updateTeacherStreamOptions);
+$("createTeacherButton").addEventListener("click",createTeacherAccount);
+$("assignSubjectButton").addEventListener("click",assignTeacherSubject);
+updateTeacherStreamOptions();
 
 $("resetPasswordButton").addEventListener("click",()=>{$("resetPasswordCard").classList.toggle("hidden")});
 $("confirmResetPasswordButton").addEventListener("click",async()=>{
