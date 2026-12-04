@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#123c69">
+<link rel="manifest" href="./manifest.webmanifest">
 <title>CHELENQO Digital Examination System</title>
 <style>
 :root{--navy:#123c69;--blue:#1769aa;--green:#15803d;--red:#b91c1c;--bg:#f1f5f9;--ink:#172554}
@@ -50,6 +51,7 @@ window.addEventListener("error",function(e){
 <h1>CHELENQO SECONDARY SCHOOL</h1>
 <p>Digital Examination System</p>
 <p>Grades 9–12 | Student Examinations and Teacher Dashboard</p>
+<p id="connectionStatus" class="muted" role="status" style="color:#e2e8f0">Checking connection…</p>
 </header>
 <nav>
 <button id="studentTab" type="button">Student Examination</button>
@@ -671,6 +673,18 @@ const panels=["studentPanel","examPanel","resultPanel","loginPanel","resetPanel"
 let student=null, activeExam=null, questions=[], answers={}, currentQuestion=0, attemptId=null;
 let timerHandle=null, secondsLeft=0, examDeadlineMs=0, autoSubmitStarted=false, authenticatedAdmin=false, currentRole=null, currentSubjects=[];
 let studentMustChangePassword=false, generatedStudentAccounts=[];
+let offlineSyncBusy=false;
+const OFFLINE_DB_NAME="chelenqo-exam-offline-v1";
+function openOfflineDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(OFFLINE_DB_NAME,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("attempts"))req.result.createObjectStore("attempts",{keyPath:"attemptId"});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error("Could not open offline answer storage."));});}
+async function saveOfflineAttempt(status="active"){if(!attemptId||!activeExam||!student)return;const dbx=await openOfflineDB();await new Promise((resolve,reject)=>{const tx=dbx.transaction("attempts","readwrite");tx.objectStore("attempts").put({attemptId,activeExam,questions,answers,currentQuestion,student,examDeadlineMs,status,updatedAt:Date.now()});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("Could not save answers on this device."));});dbx.close();}
+async function readOfflineAttempts(){const dbx=await openOfflineDB();const rows=await new Promise((resolve,reject)=>{const req=dbx.transaction("attempts","readonly").objectStore("attempts").getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);});dbx.close();return rows;}
+async function deleteOfflineAttempt(id){const dbx=await openOfflineDB();await new Promise((resolve,reject)=>{const tx=dbx.transaction("attempts","readwrite");tx.objectStore("attempts").delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});dbx.close();}
+function updateConnectionStatus(){const el=$("connectionStatus");if(!el)return;el.textContent=navigator.onLine?"Online — examination data can synchronize.":"Offline — saved answers stay on this device until connection returns.";}
+async function syncOfflineAttempt(){if(offlineSyncBusy||!navigator.onLine||!attemptId||!activeExam)return;offlineSyncBusy=true;try{await saveOfflineAttempt("pending");const {data:score,error}=await db.rpc("submit_exam_answers",{p_attempt_id:attemptId,p_answers:answers});if(error)throw error;await deleteOfflineAttempt(attemptId);clearInterval(timerHandle);$("resultStudent").textContent=`Student: ${student.full_name} | ${student.student_code}`;$("resultExamLabel").textContent=activeExam.title;$("resultScore").textContent=`Score: ${score} / ${activeExam.total_marks}`;$("resultMessage").textContent="Your saved examination answers were synchronized and graded by the database.";$("submitBtn").disabled=false;showPanel("resultPanel");}catch(err){message("examMessage","Answers are saved on this device. Synchronization is still pending; keep this page and device data safe. "+(err.message||""),"error");}finally{offlineSyncBusy=false;}}
+async function restoreOfflineAttempt(){try{const rows=await readOfflineAttempts();const record=rows.filter(x=>x.status==="active"||x.status==="pending").sort((a,b)=>b.updatedAt-a.updatedAt)[0];if(!record)return;const {data:{session}}=await db.auth.getSession();if(!session)return;attemptId=record.attemptId;activeExam=record.activeExam;questions=record.questions;answers=record.answers||{};currentQuestion=Math.min(record.currentQuestion||0,Math.max(0,questions.length-1));student=record.student;examDeadlineMs=record.examDeadlineMs;autoSubmitStarted=record.status==="pending";$("examStudentLabel").textContent=student.full_name+" | Grade "+student.grade_level;showVerifiedStudent(student,"A saved examination was recovered from this device.");showPanel("examPanel");renderQuestion();updateTimer();message("examMessage",record.status==="pending"?"This examination is waiting to synchronize.":"Saved examination restored. Continue answering; your answers are saved on this device.","success");clearInterval(timerHandle);timerHandle=setInterval(()=>{secondsLeft=Math.max(0,Math.ceil((examDeadlineMs-Date.now())/1000));updateTimer();if(secondsLeft<=0&&!autoSubmitStarted){autoSubmitStarted=true;clearInterval(timerHandle);submitExam(true);}},500);if(navigator.onLine&&record.status==="pending")await syncOfflineAttempt();}catch(err){console.warn("Could not restore offline exam:",err);}}
+window.addEventListener("online",()=>{updateConnectionStatus();if(attemptId&&activeExam)syncOfflineAttempt();});
+window.addEventListener("offline",updateConnectionStatus);
+window.addEventListener("load",()=>{updateConnectionStatus();if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(err=>console.warn("Offline app cache unavailable:",err));setTimeout(restoreOfflineAttempt,700);});
 let studentCurrentPassword="";
 
 function showPanel(id){panels.forEach(p=>$(p).classList.toggle("hidden",p!==id));}
@@ -934,6 +948,7 @@ async function startExam(ex){
   if(ae)throw ae;
   attemptId=aid;activeExam=ex;
   questions=q;answers={};currentQuestion=0;autoSubmitStarted=false;
+  await saveOfflineAttempt("active");
   const durationSeconds=Math.max(1,Number(ex.duration_minutes)*60);
   examDeadlineMs=Date.now()+durationSeconds*1000;
   secondsLeft=durationSeconds;
@@ -963,7 +978,7 @@ function renderQuestion(){
  q.options.forEach((opt,i)=>{
   const label=document.createElement("label");label.className="option";
   const radio=document.createElement("input");radio.type="radio";radio.name="answer";radio.checked=answers[q.id]===String.fromCharCode(65+i);
-  radio.addEventListener("change",()=>{answers[q.id]=String.fromCharCode(65+i);renderQuestion();});
+  radio.addEventListener("change",async()=>{answers[q.id]=String.fromCharCode(65+i);renderQuestion();try{await saveOfflineAttempt("active");message("examMessage",navigator.onLine?"Answer saved on this device.":"Offline: answer saved on this device; it will synchronize after reconnection.","success");}catch(err){message("examMessage","Warning: this answer could not be saved locally. Do not close this page. "+err.message,"error");}});
   label.append(radio,document.createTextNode(`${String.fromCharCode(65+i)}. ${opt}`));box.append(label);
  });
  $("previousBtn").disabled=currentQuestion===0;$("nextBtn").disabled=currentQuestion===questions.length-1;
@@ -977,7 +992,9 @@ async function submitExam(expired){
  if(expired)autoSubmitStarted=true;
  $("submitBtn").disabled=true;clearInterval(timerHandle);message("examMessage",expired?"Time is over. Submitting your answers automatically…":"Submitting answers…","muted");
  try{
+  if(!navigator.onLine){await saveOfflineAttempt("pending");message("examMessage","You are offline. Your answers are saved on this device and will be submitted automatically when the connection returns. Keep this page and device data safe.","success");$("submitBtn").disabled=true;$("submitBtn").textContent="Saved — waiting for connection";return;}
   const {data:score,error}=await db.rpc("submit_exam_answers",{p_attempt_id:attemptId,p_answers:answers});if(error)throw error;
+  await deleteOfflineAttempt(attemptId);
   $("resultStudent").textContent=`Student: ${student.full_name} | ${student.student_code}`;
   $("resultExamLabel").textContent=activeExam.title;
   $("resultScore").textContent=`Score: ${score} / ${activeExam.total_marks}`;
@@ -985,7 +1002,7 @@ async function submitExam(expired){
   showPanel("resultPanel");
  }catch(err){message("examMessage",err.message||"Submission failed. Keep this page open and try again.");$("submitBtn").disabled=false;}
 }
-$("returnStudent").addEventListener("click",()=>{attemptId=null;activeExam=null;examDeadlineMs=0;autoSubmitStarted=false;$("submitBtn").disabled=false;showPanel("studentPanel");});
+$("returnStudent").addEventListener("click",()=>{attemptId=null;activeExam=null;examDeadlineMs=0;autoSubmitStarted=false;$("submitBtn").disabled=false;$("submitBtn").textContent="Submit examination";showPanel("studentPanel");});
 $("studentLogoutButton").addEventListener("click",async()=>{
  clearInterval(timerHandle);examDeadlineMs=0;autoSubmitStarted=false;await db.auth.signOut();student=null;
  studentCurrentPassword="";$("studentLoginForm").reset();$("studentLoginForm").classList.remove("hidden");$("studentVerifiedPanel").classList.add("hidden");
