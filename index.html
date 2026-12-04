@@ -948,9 +948,9 @@ async function startExam(ex){
   if(ae)throw ae;
   attemptId=aid;activeExam=ex;
   questions=q;answers={};currentQuestion=0;autoSubmitStarted=false;
-  await saveOfflineAttempt("active");
   const durationSeconds=Math.max(1,Number(ex.duration_minutes)*60);
   examDeadlineMs=Date.now()+durationSeconds*1000;
+  try{await saveOfflineAttempt("active");}catch(storageError){console.warn("Offline answer storage is unavailable:",storageError);message("examMessage","Device storage is unavailable. This exam will work online, but offline recovery may not be available.","error");}
   secondsLeft=durationSeconds;
   $("examStudentLabel").textContent=student.full_name+" | Grade "+student.grade_level;
   showPanel("examPanel");renderQuestion();updateTimer();clearInterval(timerHandle);
@@ -983,8 +983,8 @@ function renderQuestion(){
  });
  $("previousBtn").disabled=currentQuestion===0;$("nextBtn").disabled=currentQuestion===questions.length-1;
 }
-$("previousBtn").addEventListener("click",()=>{if(currentQuestion>0){currentQuestion--;renderQuestion();}});
-$("nextBtn").addEventListener("click",()=>{if(currentQuestion<questions.length-1){currentQuestion++;renderQuestion();}});
+$("previousBtn").addEventListener("click",async()=>{if(currentQuestion>0){currentQuestion--;renderQuestion();try{await saveOfflineAttempt(offlineSubmissionPending?"pending":"active");}catch(e){console.warn("Could not save question position:",e);}}});
+$("nextBtn").addEventListener("click",async()=>{if(currentQuestion<questions.length-1){currentQuestion++;renderQuestion();try{await saveOfflineAttempt(offlineSubmissionPending?"pending":"active");}catch(e){console.warn("Could not save question position:",e);}}});
 $("submitBtn").addEventListener("click",()=>submitExam(false));
 async function submitExam(expired){
  if(!attemptId||!activeExam)return;
