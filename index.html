@@ -994,7 +994,7 @@ async function submitExam(expired){
  if(expired)autoSubmitStarted=true;
  $("submitBtn").disabled=true;clearInterval(timerHandle);message("examMessage",expired?"Time is over. Submitting your answers automatically…":"Submitting answers…","muted");
  try{
-  if(!navigator.onLine){offlineSubmissionPending=true;await saveOfflineAttempt("pending");message("examMessage","You are offline. Your answers are saved on this device and will be submitted automatically when the connection returns. Keep this page and device data safe.","success");$("submitBtn").disabled=true;$("submitBtn").textContent="Saved — waiting for connection";return;}
+  if(!navigator.onLine){offlineSubmissionPending=true;await saveOfflineAttempt("pending");message("examMessage","You are offline. Your answers are saved on this device and submission is pending. Important: CHELENQO server time controls the exam deadline; if you reconnect after the deadline, the database may submit the attempt with zero credit. Keep this page and device data safe.","error");$("submitBtn").disabled=true;$("submitBtn").textContent="Saved — waiting for connection";return;}
   const score=await submitAttemptSafely();
   await deleteOfflineAttempt(attemptId);
   $("resultStudent").textContent=`Student: ${student.full_name} | ${student.student_code}`;
