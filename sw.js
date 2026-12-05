@@ -1,5 +1,30 @@
-const CACHE_NAME="chelenqo-exam-shell-v1";
+const CACHE_NAME="chelenqo-exam-shell-v2";
 const APP_SHELL=["./","./index.html","./registration.html","./manifest.webmanifest"];
-self.addEventListener("install",event=>{event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(APP_SHELL)).then(()=>self.skipWaiting()));});
-self.addEventListener("activate",event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE_NAME).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));});
-self.addEventListener("fetch",event=>{const request=event.request;if(request.method!=="GET")return;const url=new URL(request.url);if(url.origin===self.location.origin&&request.mode==="navigate"){event.respondWith(fetch(request).then(response=>{const copy=response.clone();caches.open(CACHE_NAME).then(cache=>cache.put("./index.html",copy));return response;}).catch(()=>caches.match("./index.html")));return;}if(url.origin===self.location.origin){event.respondWith(caches.match(request).then(cached=>cached||fetch(request)));return;}if(url.hostname==="cdn.jsdelivr.net"&&/supabase-js|mammoth|xlsx/.test(url.href)){event.respondWith(caches.match(request).then(cached=>cached||fetch(request).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE_NAME).then(cache=>cache.put(request,copy));}return response;})));}});
+const APP_SHELL_PATHS=new Set(["/","/index.html","/registration.html","/manifest.webmanifest"]);
+self.addEventListener("install",event=>{
+  event.waitUntil((async()=>{
+    const cache=await caches.open(CACHE_NAME);
+    await Promise.all(APP_SHELL.map(path=>cache.add(path).catch(error=>{
+      console.warn("CHELENQO: optional app-shell resource was not cached:",path,error);
+    })));
+    if(!await cache.match("./index.html"))throw new Error("CHELENQO app shell could not cache index.html.");
+    await self.skipWaiting();
+  })());
+});
+self.addEventListener("activate",event=>{
+  event.waitUntil(caches.keys().then(keys=>Promise.all(
+    keys.filter(key=>key.startsWith("chelenqo-exam-shell-")&&key!==CACHE_NAME).map(key=>caches.delete(key))
+  )).then(()=>self.clients.claim()));
+});
+self.addEventListener("fetch",event=>{
+  const request=event.request;
+  if(request.method!=="GET")return;
+  const url=new URL(request.url);
+  if(url.origin!==self.location.origin||!APP_SHELL_PATHS.has(url.pathname))return;
+  event.respondWith((async()=>{
+    const cache=await caches.open(CACHE_NAME);
+    const cached=await cache.match(request,{ignoreSearch:true})||await cache.match("./index.html");
+    if(cached)return cached;
+    return fetch(request);
+  })());
+});
