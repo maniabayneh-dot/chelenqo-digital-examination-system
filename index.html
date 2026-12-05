@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#123c69">
+<link rel="manifest" href="./manifest.webmanifest">
 <title>CHELENQO Digital Examination System</title>
 <style>
 :root{--navy:#123c69;--blue:#1769aa;--green:#15803d;--red:#b91c1c;--bg:#f1f5f9;--ink:#172554}
@@ -50,6 +51,7 @@ window.addEventListener("error",function(e){
 <h1>CHELENQO SECONDARY SCHOOL</h1>
 <p>Digital Examination System</p>
 <p>Grades 9–12 | Student Examinations and Teacher Dashboard</p>
+<p id="connectionStatus" class="muted" role="status" style="color:#e2e8f0">Checking connection…</p>
 </header>
 <nav>
 <button id="studentTab" type="button">Student Examination</button>
@@ -671,6 +673,10 @@ const panels=["studentPanel","examPanel","resultPanel","loginPanel","resetPanel"
 let student=null, activeExam=null, questions=[], answers={}, currentQuestion=0, attemptId=null;
 let timerHandle=null, secondsLeft=0, examDeadlineMs=0, autoSubmitStarted=false, authenticatedAdmin=false, currentRole=null, currentSubjects=[];
 let studentMustChangePassword=false, generatedStudentAccounts=[];
+function updateConnectionStatus(){const el=$("connectionStatus");if(!el)return;el.textContent=navigator.onLine?"Online — sign-in and examination submission require an internet connection.":"Offline — sign-in and examination submission are unavailable until connection returns.";}
+window.addEventListener("online",updateConnectionStatus);
+window.addEventListener("offline",updateConnectionStatus);
+window.addEventListener("load",()=>{updateConnectionStatus();if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(err=>console.warn("CHELENQO app-shell cache unavailable:",err));});
 let studentCurrentPassword="";
 
 function showPanel(id){panels.forEach(p=>$(p).classList.toggle("hidden",p!==id));}
@@ -936,6 +942,7 @@ async function startExam(ex){
   questions=q;answers={};currentQuestion=0;autoSubmitStarted=false;
   const durationSeconds=Math.max(1,Number(ex.duration_minutes)*60);
   examDeadlineMs=Date.now()+durationSeconds*1000;
+  
   secondsLeft=durationSeconds;
   $("examStudentLabel").textContent=student.full_name+" | Grade "+student.grade_level;
   showPanel("examPanel");renderQuestion();updateTimer();clearInterval(timerHandle);
@@ -977,6 +984,7 @@ async function submitExam(expired){
  if(expired)autoSubmitStarted=true;
  $("submitBtn").disabled=true;clearInterval(timerHandle);message("examMessage",expired?"Time is over. Submitting your answers automatically…":"Submitting answers…","muted");
  try{
+  if(!navigator.onLine)throw Error("Internet connection is required to submit your examination. Your answers remain in this page; reconnect before submitting.");
   const {data:score,error}=await db.rpc("submit_exam_answers",{p_attempt_id:attemptId,p_answers:answers});if(error)throw error;
   $("resultStudent").textContent=`Student: ${student.full_name} | ${student.student_code}`;
   $("resultExamLabel").textContent=activeExam.title;
