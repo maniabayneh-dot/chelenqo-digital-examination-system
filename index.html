@@ -1616,6 +1616,41 @@ async function submitExamForApproval(examId){
   message("teacherMessage",err.message||"Could not submit the examination for approval.","error");
  }
 }
+async function loadExamApprovalHistory(examId, target){
+ target.textContent="Loading approval history…";
+ try{
+  if(!await refreshAdmin()||currentRole!=="admin")throw Error("Administrator sign-in required.");
+  const {data,error}=await db.from("exam_approval_audit")
+   .select("action,actor_name,actor_role,occurred_at,details")
+   .eq("exam_id",examId).order("occurred_at",{ascending:true});
+  if(error)throw error;
+  target.innerHTML="";
+  if(!data?.length){target.textContent="No audit records found.";return;}
+  const labels={
+   created:"Exam created",submitted_for_approval:"Submitted for approval",
+   approved:"Approved",rejected:"Rejected",published:"Published",
+   unpublished:"Unpublished",existing_state_baseline:"Status recorded when audit tracking was installed"
+  };
+  data.forEach(entry=>{
+   const row=document.createElement("div");row.className="item";
+   const heading=document.createElement("strong");
+   heading.textContent=labels[entry.action]||entry.action;
+   const detail=document.createElement("p");detail.className="muted";
+   const actor=entry.actor_name
+    ? entry.actor_name+(entry.actor_role?" ("+entry.actor_role+")":"")
+    : "Historical actor not recorded";
+   const date=entry.occurred_at?new Date(entry.occurred_at).toLocaleString():"Time not recorded";
+   detail.textContent=actor+" | "+date;
+   row.append(heading,detail);
+   if(entry.action==="existing_state_baseline"){
+    const note=document.createElement("p");note.className="muted";
+    note.textContent="This records the exam's status when audit tracking was added; it does not identify who originally approved or published it.";
+    row.append(note);
+   }
+   target.append(row);
+  });
+ }catch(err){target.textContent=err.message||"Could not load approval history.";}
+}
 async function renderExamList(){
  const box=$("examList");box.textContent="Loading…";
  try{
@@ -1648,6 +1683,16 @@ async function renderExamList(){
     }
    }
    if(currentRole==="admin"){
+    const historyBtn=document.createElement("button");
+    historyBtn.type="button";historyBtn.className="secondary";
+    historyBtn.textContent="View Approval History";
+    const historyBox=document.createElement("div");
+    historyBox.className="hidden";
+    historyBtn.addEventListener("click",async()=>{
+     historyBox.classList.toggle("hidden");
+     if(!historyBox.classList.contains("hidden"))await loadExamApprovalHistory(ex.id,historyBox);
+    });
+    item.append(historyBtn,historyBox);
     const btn=document.createElement("button");btn.type="button";
     btn.className=ex.is_published?"secondary":"primary";
     btn.textContent=ex.is_published?"Unpublish":"Approve & Publish";
