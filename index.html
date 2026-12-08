@@ -669,7 +669,7 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{
 });
 const panels=["studentPanel","examPanel","resultPanel","loginPanel","resetPanel","newPasswordPanel","teacherPanel","resultsPanel"];
 let student=null, activeExam=null, questions=[], answers={}, currentQuestion=0, attemptId=null;
-let timerHandle=null, autoSubmitRetryHandle=null, submitInFlight=false, secondsLeft=0, examDeadlineMs=0, autoSubmitStarted=false, authenticatedAdmin=false, currentRole=null, currentSubjects=[];
+let timerHandle=null, autoSubmitRetryHandle=null, answerSaveHandle=null, submitInFlight=false, answersDirty=false, secondsLeft=0, examDeadlineMs=0, autoSubmitStarted=false, authenticatedAdmin=false, currentRole=null, currentSubjects=[];
 let studentMustChangePassword=false, generatedStudentAccounts=[];
 let studentCurrentPassword="";
 
@@ -910,46 +910,56 @@ async function loadStudentExams(){
   const ids=[...new Set(data.map(x=>x.subject_id).filter(Boolean))];
   const {data:subs,error:se}=await db.from("subjects").select("id,subject_name").in("id",ids);if(se)throw se;
   const names=Object.fromEntries((subs||[]).map(s=>[s.id,s.subject_name]));
+  const {data:attempts,error:ae}=await db.from("exam_attempts").select("exam_id,started_at,answers,status,submitted_at").in("exam_id",data.map(x=>x.id)).eq("status","in_progress");
+  if(ae)throw ae;
+  const activeByExam=Object.fromEntries((attempts||[]).map(a=>[a.exam_id,a]));
   box.innerHTML="";
   data.forEach(ex=>{
    const item=document.createElement("div");item.className="item";
    const title=document.createElement("strong");title.textContent=(names[ex.subject_id]||"Subject")+" — "+ex.title;
    const details=document.createElement("p");details.className="muted";details.textContent=`${ex.duration_minutes} minutes | ${ex.total_marks} marks`;
-   const start=document.createElement("button");start.type="button";start.className="primary";start.textContent="Start examination";
+   const existing=activeByExam[ex.id];
+   const start=document.createElement("button");start.type="button";start.className="primary";start.textContent=existing?"Continue examination":"Start examination";
    start.addEventListener("click",()=>startExam(ex));item.append(title,details,start);box.append(item);
   });
  }catch(err){box.textContent=err.message||"Could not load examinations.";}
 }
 async function startExam(ex){
  try{
-  // Load and validate questions before creating the one permitted attempt.
-  // A temporary question-loading error will not consume the student's attempt.
-  const {data:q,error:qe}=await db.from("exam_questions")
-   .select("id,question_text,options,marks,question_order")
-   .eq("exam_id",ex.id).order("question_order");
-  if(qe)throw qe;
-  if(!q?.length)throw Error("This examination has no questions.");
-
-  const {data:aid,error:ae}=await db.rpc("start_student_exam",{p_exam_id:ex.id});
-  if(ae)throw ae;
-  attemptId=aid;activeExam=ex;
-  questions=q;answers={};currentQuestion=0;autoSubmitStarted=false;
-  const durationSeconds=Math.max(1,Number(ex.duration_minutes)*60);
-  examDeadlineMs=Date.now()+durationSeconds*1000;
-  secondsLeft=durationSeconds;
+  const {data:q,error:qe}=await db.from("exam_questions").select("id,question_text,options,marks,question_order").eq("exam_id",ex.id).order("question_order");
+  if(qe)throw qe;if(!q?.length)throw Error("This examination has no questions.");
+  const {data:aid,error:ae}=await db.rpc("start_student_exam",{p_exam_id:ex.id});if(ae)throw ae;
+  const {data:attempt,error:attemptError}=await db.from("exam_attempts").select("started_at,answers,status,submitted_at").eq("id",aid).single();
+  if(attemptError)throw attemptError;
+  if(attempt.submitted_at||attempt.status!=="in_progress")throw Error("This examination has already been submitted.");
+  attemptId=aid;activeExam=ex;questions=q;currentQuestion=0;autoSubmitStarted=false;
+  answers=attempt.answers&&typeof attempt.answers==="object"?{...attempt.answers}:{};
+  const localKey="chelenqo_exam_"+student.student_code+"_"+ex.id;
+  try{const local=JSON.parse(localStorage.getItem(localKey)||"{}");if(local.attemptId===aid&&local.answers&&typeof local.answers==="object")answers={...answers,...local.answers};}catch(e){}
+  answersDirty=Object.keys(answers).length>0;
+  examDeadlineMs=new Date(attempt.started_at).getTime()+Math.max(1,Number(ex.duration_minutes)*60)*1000;
+  secondsLeft=Math.max(0,Math.ceil((examDeadlineMs-Date.now())/1000));
   $("examStudentLabel").textContent=student.full_name+" | Grade "+student.grade_level;
   showPanel("examPanel");renderQuestion();updateTimer();clearInterval(timerHandle);clearTimeout(autoSubmitRetryHandle);
-  timerHandle=setInterval(()=>{
-   secondsLeft=Math.max(0,Math.ceil((examDeadlineMs-Date.now())/1000));
-   updateTimer();
-   if(secondsLeft<=0&&!autoSubmitStarted){
-    autoSubmitStarted=true;
-    clearInterval(timerHandle);
-    submitExam(true);
-   }
-  },250);
+  if(Date.now()>=examDeadlineMs){autoSubmitStarted=true;submitExam(true);return;}
+  if(answersDirty)saveExamAnswers();
+  timerHandle=setInterval(()=>{secondsLeft=Math.max(0,Math.ceil((examDeadlineMs-Date.now())/1000));updateTimer();if(secondsLeft<=0&&!autoSubmitStarted){autoSubmitStarted=true;clearInterval(timerHandle);submitExam(true);}},250);
  }catch(err){alert(err.message||"Could not start examination.");}
 }
+async function saveExamAnswers(){
+ if(!attemptId||!activeExam||!answersDirty||autoSubmitStarted)return;
+ clearTimeout(answerSaveHandle);
+ try{
+  const {error}=await db.rpc("save_student_exam_answers",{p_attempt_id:attemptId,p_answers:answers});if(error)throw error;
+  answersDirty=false;try{localStorage.removeItem("chelenqo_exam_"+student.student_code+"_"+activeExam.id);}catch(e){}
+  message("examMessage","Answers saved automatically.","success");
+ }catch(err){
+  try{localStorage.setItem("chelenqo_exam_"+student.student_code+"_"+activeExam.id,JSON.stringify({attemptId,answers}));}catch(e){}
+  message("examMessage","Answer not yet synced. It is kept on this device and will retry when internet returns.","muted");
+ }
+}
+window.addEventListener("online",()=>{if(attemptId&&activeExam&&answersDirty&&!autoSubmitStarted)saveExamAnswers();});
+window.addEventListener("pagehide",()=>{if(attemptId&&activeExam&&answersDirty){try{localStorage.setItem("chelenqo_exam_"+student.student_code+"_"+activeExam.id,JSON.stringify({attemptId,answers}));}catch(e){}}});
 function updateTimer(){
  const remaining=Math.max(0,Math.ceil((examDeadlineMs-Date.now())/1000));
  secondsLeft=examDeadlineMs?remaining:Math.max(0,secondsLeft);
@@ -963,7 +973,7 @@ function renderQuestion(){
  q.options.forEach((opt,i)=>{
   const label=document.createElement("label");label.className="option";
   const radio=document.createElement("input");radio.type="radio";radio.name="answer";radio.checked=answers[q.id]===String.fromCharCode(65+i);
-  radio.addEventListener("change",()=>{answers[q.id]=String.fromCharCode(65+i);renderQuestion();});
+  radio.addEventListener("change",()=>{answers[q.id]=String.fromCharCode(65+i);answersDirty=true;try{localStorage.setItem("chelenqo_exam_"+student.student_code+"_"+activeExam.id,JSON.stringify({attemptId,answers}));}catch(e){}renderQuestion();clearTimeout(answerSaveHandle);answerSaveHandle=setTimeout(saveExamAnswers,350);});
   label.append(radio,document.createTextNode(`${String.fromCharCode(65+i)}. ${opt}`));box.append(label);
  });
  $("previousBtn").disabled=currentQuestion===0;$("nextBtn").disabled=currentQuestion===questions.length-1;
@@ -987,6 +997,7 @@ async function submitExam(expired){
  $("submitBtn").disabled=true;clearInterval(timerHandle);
  message("examMessage",expired?"Time is over. Submitting your answers automatically…":"Submitting answers…","muted");
  try{
+  if(!expired&&answersDirty){const saved=await db.rpc("save_student_exam_answers",{p_attempt_id:attemptId,p_answers:answers});if(saved.error)throw saved.error;answersDirty=false;}
   const {data:score,error}=await db.rpc("submit_exam_answers",{p_attempt_id:attemptId,p_answers:answers});if(error)throw error;
   clearTimeout(autoSubmitRetryHandle);
   $("resultStudent").textContent=`Student: ${student.full_name} | ${student.student_code}`;
@@ -1002,7 +1013,7 @@ async function submitExam(expired){
   submitInFlight=false;
  }
 }
-$("returnStudent").addEventListener("click",()=>{clearTimeout(autoSubmitRetryHandle);attemptId=null;activeExam=null;examDeadlineMs=0;autoSubmitStarted=false;submitInFlight=false;$("submitBtn").disabled=false;showPanel("studentPanel");});
+$("returnStudent").addEventListener("click",()=>{clearTimeout(autoSubmitRetryHandle);clearTimeout(answerSaveHandle);attemptId=null;activeExam=null;examDeadlineMs=0;autoSubmitStarted=false;submitInFlight=false;answersDirty=false;$("submitBtn").disabled=false;showPanel("studentPanel");});
 $("studentLogoutButton").addEventListener("click",async()=>{
  clearInterval(timerHandle);examDeadlineMs=0;autoSubmitStarted=false;await db.auth.signOut();student=null;
  studentCurrentPassword="";$("studentLoginForm").reset();$("studentLoginForm").classList.remove("hidden");$("studentVerifiedPanel").classList.add("hidden");
