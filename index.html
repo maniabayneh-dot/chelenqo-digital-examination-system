@@ -669,7 +669,7 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{
 });
 const panels=["studentPanel","examPanel","resultPanel","loginPanel","resetPanel","newPasswordPanel","teacherPanel","resultsPanel"];
 let student=null, activeExam=null, questions=[], answers={}, currentQuestion=0, attemptId=null;
-let timerHandle=null, secondsLeft=0, examDeadlineMs=0, autoSubmitStarted=false, authenticatedAdmin=false, currentRole=null, currentSubjects=[];
+let timerHandle=null, autoSubmitRetryHandle=null, submitInFlight=false, secondsLeft=0, examDeadlineMs=0, autoSubmitStarted=false, authenticatedAdmin=false, currentRole=null, currentSubjects=[];
 let studentMustChangePassword=false, generatedStudentAccounts=[];
 let studentCurrentPassword="";
 
@@ -938,7 +938,7 @@ async function startExam(ex){
   examDeadlineMs=Date.now()+durationSeconds*1000;
   secondsLeft=durationSeconds;
   $("examStudentLabel").textContent=student.full_name+" | Grade "+student.grade_level;
-  showPanel("examPanel");renderQuestion();updateTimer();clearInterval(timerHandle);
+  showPanel("examPanel");renderQuestion();updateTimer();clearInterval(timerHandle);clearTimeout(autoSubmitRetryHandle);
   timerHandle=setInterval(()=>{
    secondsLeft=Math.max(0,Math.ceil((examDeadlineMs-Date.now())/1000));
    updateTimer();
@@ -971,21 +971,38 @@ function renderQuestion(){
 $("previousBtn").addEventListener("click",()=>{if(currentQuestion>0){currentQuestion--;renderQuestion();}});
 $("nextBtn").addEventListener("click",()=>{if(currentQuestion<questions.length-1){currentQuestion++;renderQuestion();}});
 $("submitBtn").addEventListener("click",()=>submitExam(false));
+function scheduleAutoSubmitRetry(){
+ clearTimeout(autoSubmitRetryHandle);
+ if(!autoSubmitStarted||!attemptId||!activeExam)return;
+ autoSubmitRetryHandle=setTimeout(()=>{if(autoSubmitStarted&&attemptId&&activeExam)submitExam(true);},5000);
+}
+window.addEventListener("online",()=>{
+ if(autoSubmitStarted&&attemptId&&activeExam)submitExam(true);
+});
 async function submitExam(expired){
- if(!attemptId||!activeExam)return;
+ if(!attemptId||!activeExam||submitInFlight)return;
  if(!expired&&!confirm("Submit your examination now? You cannot try again."))return;
  if(expired)autoSubmitStarted=true;
- $("submitBtn").disabled=true;clearInterval(timerHandle);message("examMessage",expired?"Time is over. Submitting your answers automatically…":"Submitting answers…","muted");
+ submitInFlight=true;
+ $("submitBtn").disabled=true;clearInterval(timerHandle);
+ message("examMessage",expired?"Time is over. Submitting your answers automatically…":"Submitting answers…","muted");
  try{
   const {data:score,error}=await db.rpc("submit_exam_answers",{p_attempt_id:attemptId,p_answers:answers});if(error)throw error;
+  clearTimeout(autoSubmitRetryHandle);
   $("resultStudent").textContent=`Student: ${student.full_name} | ${student.student_code}`;
   $("resultExamLabel").textContent=activeExam.title;
   $("resultScore").textContent=`Score: ${score} / ${activeExam.total_marks}`;
-  $("resultMessage").textContent=expired?"Time expired. The answers received by the server were submitted.":"Your examination was submitted and graded by the database.";
+  $("resultMessage").textContent=expired?"Time expired. Your answers were automatically submitted.":"Your examination was submitted and graded by the database.";
   showPanel("resultPanel");
- }catch(err){message("examMessage",err.message||"Submission failed. Keep this page open and try again.");$("submitBtn").disabled=false;}
+ }catch(err){
+  message("examMessage",expired?"Time is over. Automatic submission will retry when the internet is available. Keep this page open.":(err.message||"Submission failed. Keep this page open and try again."));
+  if(expired)scheduleAutoSubmitRetry();
+  else $("submitBtn").disabled=false;
+ }finally{
+  submitInFlight=false;
+ }
 }
-$("returnStudent").addEventListener("click",()=>{attemptId=null;activeExam=null;examDeadlineMs=0;autoSubmitStarted=false;$("submitBtn").disabled=false;showPanel("studentPanel");});
+$("returnStudent").addEventListener("click",()=>{clearTimeout(autoSubmitRetryHandle);attemptId=null;activeExam=null;examDeadlineMs=0;autoSubmitStarted=false;submitInFlight=false;$("submitBtn").disabled=false;showPanel("studentPanel");});
 $("studentLogoutButton").addEventListener("click",async()=>{
  clearInterval(timerHandle);examDeadlineMs=0;autoSubmitStarted=false;await db.auth.signOut();student=null;
  studentCurrentPassword="";$("studentLoginForm").reset();$("studentLoginForm").classList.remove("hidden");$("studentVerifiedPanel").classList.add("hidden");
