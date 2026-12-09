@@ -27,7 +27,7 @@ table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;
 <header>
 <h1>CHELENQO SECONDARY SCHOOL</h1>
 <p>Teacher Examination Dashboard</p>
-<p>Grades 9–12 | Create, Preview and Publish Examinations</p>
+<p>Grades 9–12 | Create, Preview and Submit Examinations for Approval</p>
 </header>
 <main>
 <section id="loginCard" class="card">
@@ -76,8 +76,8 @@ table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;
 </div>
 
 <div class="card">
-<div class="topline"><div><h2>My Examinations</h2><p class="muted">Drafts can be updated. Published examinations are locked.</p></div><button id="refreshExamsButton" class="secondary">Refresh</button></div>
-<div class="tablewrap"><table><thead><tr><th>Title</th><th>Subject</th><th>Grade</th><th>Duration</th><th>Marks</th><th>Semester</th><th>Year</th><th>Status</th><th>Action</th></tr></thead><tbody id="examRows"></tbody></table></div>
+<div class="topline"><div><h2>My Examinations</h2><p class="muted">Track each examination from draft to administrator approval and publication.</p></div><button id="refreshExamsButton" class="secondary">Refresh</button></div>
+<div class="tablewrap"><table><thead><tr><th>Title</th><th>Subject</th><th>Grade</th><th>Duration</th><th>Marks</th><th>Semester</th><th>Year</th><th>Approval Status</th><th>Action</th></tr></thead><tbody id="examRows"></tbody></table></div>
 </div>
 
 <div id="resultsCard" class="card hidden">
@@ -187,25 +187,40 @@ $("previewButton").onclick=()=>{
 };
 
 async function loadExams(){
-  const {data,error}=await supabase.rpc("teacher_list_my_exams");
+  const {data,error}=await supabase.rpc("teacher_list_my_exams_with_status");
   if(error) throw error;
   exams=data||[];
   $("examRows").innerHTML=exams.length?exams.map(e=>{
-    const status=e.is_published?'<span class="badge published">Published</span>':'<span class="badge draft">Draft</span>';
-    const action=e.is_published
-      ? '<button type="button" onclick="showResults(\''+e.id+'\',\''+esc(e.title).replace(/'/g,"&#39;")+'\')">Results</button>'
-      : '<button type="button" onclick="publishExam(\''+e.id+'\')" class="primary">Publish</button>';
+    const approval=String(e.approval_status|| (e.is_published?"approved":"draft")).toLowerCase();
+    let status="",action="";
+    if(e.is_published){
+      status='<span class="badge published">Published</span>';
+      action='<button type="button" onclick="showResults(\\''+e.id+'\\',\\''+esc(e.title).replace(/'/g,"&#39;")+'\\')">Results</button>';
+    }else if(approval==="submitted"){
+      status='<span class="badge draft">Pending administrator approval</span>';
+      action='<span class="muted">Waiting for review</span>';
+    }else if(approval==="approved"){
+      status='<span class="badge">Approved — awaiting publication</span>';
+      action='<span class="muted">Administrator will publish</span>';
+    }else if(approval==="rejected"){
+      status='<span class="badge draft">Rejected</span>';
+      action='<span class="muted">Contact administrator</span>';
+    }else{
+      status='<span class="badge draft">Draft</span>';
+      action='<button type="button" class="primary" onclick="submitForApproval(\\''+e.id+'\\')">Submit for Approval</button>';
+    }
     return '<tr><td>'+esc(e.title)+'</td><td>'+esc(e.subject_name)+'</td><td>'+e.grade_level+'</td><td>'+e.duration_minutes+' min</td><td>'+e.total_marks+'</td><td>'+esc(e.semester||"")+'</td><td>'+esc(e.academic_year||"")+'</td><td>'+status+'</td><td>'+action+'</td></tr>';
   }).join(""):'<tr><td colspan="9">No examinations created yet.</td></tr>';
 }
 
-async function publishExam(id){
-  if(!confirm("Publish this examination? Students will be able to take it after publication.")) return;
-  const {error}=await supabase.rpc("teacher_publish_exam",{p_exam_id:id});
+async function submitForApproval(id){
+  if(!confirm("Submit this examination to the administrator for approval?")) return;
+  const {error}=await supabase.rpc("submit_teacher_exam_for_approval",{p_exam_id:id});
   if(error){msg("dashboardMessage",error.message);return;}
-  msg("dashboardMessage","Examination published successfully.",true);
+  msg("dashboardMessage","Examination submitted successfully. It is now waiting for administrator approval.",true);
   await loadExams();
 }
+window.submitForApproval=submitForApproval;
 
 async function showResults(id,title){
   $("resultsCard").classList.remove("hidden");$("resultsTitle").textContent=title;
@@ -213,7 +228,7 @@ async function showResults(id,title){
   if(error){msg("dashboardMessage",error.message);return;}
   $("resultRows").innerHTML=(data||[]).length?(data||[]).map(r=>'<tr><td>'+esc(r.student_code)+'</td><td>'+esc(r.student_name)+'</td><td>'+r.grade_level+'</td><td>'+esc(r.section||"")+'</td><td>'+esc(r.stream||"")+'</td><td>'+r.score+'</td><td>'+r.total_marks+'</td><td>'+esc(r.status)+'</td><td>'+esc(r.submitted_at||"")+'</td></tr>').join(""):'<tr><td colspan="9">No student attempts yet.</td></tr>';
 }
-window.publishExam=publishExam;window.showResults=showResults;
+window.showResults=showResults;
 $("closeResultsButton").onclick=()=>$("resultsCard").classList.add("hidden");
 $("refreshExamsButton").onclick=async()=>{try{await loadExams();msg("dashboardMessage","Examinations refreshed.",true);}catch(e){msg("dashboardMessage",e.message);}};
 $("signOutButton").onclick=async()=>{await supabase.auth.signOut();location.href="teacher.html";};
