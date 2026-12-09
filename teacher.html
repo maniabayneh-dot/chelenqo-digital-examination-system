@@ -133,13 +133,30 @@ function msg(id,text,ok=false){$(id).textContent=text;$(id).className="status "+
 function esc(v){return String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]||c));}
 
 async function getTeacher(){
-  const {data:{user},error}=await supabase.auth.getUser();
-  if(error||!user) return null;
-  const {data:p,error:pe}=await supabase.from("profiles").select("id,full_name,role,school_id").eq("id",user.id).single();
-  if(pe||!p||p.role!=="teacher"||p.school_id!==REQUIRED_SCHOOL_ID) return null;
+  if(!supabase) throw new Error("Supabase client did not load. Refresh the page and check your internet connection.");
+  const {data:authData,error:authError}=await supabase.auth.getUser();
+  if(authError) throw new Error("Could not verify your sign-in: "+authError.message);
+  const user=authData?.user;
+  if(!user) return null;
+
+  const {data:profile,error:profileError}=await supabase
+    .from("profiles")
+    .select("id,full_name,role,school_id")
+    .eq("id",user.id)
+    .maybeSingle();
+
+  if(profileError) throw new Error("Signed in, but the teacher profile could not be read: "+profileError.message);
+  if(!profile) throw new Error("Signed in, but no CHELENQO school profile is linked to this account.");
+  if(String(profile.role||"").toLowerCase()!=="teacher") {
+    throw new Error("This account is signed in, but its school role is '"+(profile.role||"unset")+"'. A teacher account is required.");
+  }
+  if(profile.school_id!==REQUIRED_SCHOOL_ID) {
+    throw new Error("This account is not assigned to the CHELENQO school.");
+  }
+
   currentUser=user;
-  $("teacherInfo").textContent=(p.full_name||user.email)+" · "+user.email;
-  return p;
+  $("teacherInfo").textContent=(profile.full_name||user.email)+" · "+user.email;
+  return profile;
 }
 
 async function loadSubjects(){
@@ -283,41 +300,81 @@ $("signOutButton").onclick=async()=>{await supabase.auth.signOut();location.href
 $("loginForm").addEventListener("submit",async e=>{
   e.preventDefault();
   const button=$("loginForm").querySelector('button[type="submit"]');
-  if(!supabase){msg("loginMessage","The security/login library did not load. Check your internet connection, refresh the page, and try again.");return;}
-  if (!teacherCaptchaToken) {
-    msg("loginMessage", "Please complete Cloudflare security verification before signing in.");
+
+  if(!supabase){
+    msg("loginMessage","Supabase did not load. Check your internet connection and refresh this page.");
     return;
   }
-  const captchaToken = teacherCaptchaToken;
+  if(!teacherCaptchaToken){
+    msg("loginMessage","Please complete Cloudflare security verification before signing in.");
+    return;
+  }
+
+  const captchaToken=teacherCaptchaToken;
   button.disabled=true;
   button.textContent="Signing in...";
-  msg("loginMessage","Connecting securely to CHELENQO...");
+  msg("loginMessage","Checking your teacher account...");
+
   try{
-    const {error}=await supabase.auth.signInWithPassword({
+    const {data:signInData,error:signInError}=await supabase.auth.signInWithPassword({
       email:$("email").value.trim(),
       password:$("password").value,
       options:{captchaToken}
     });
-    if(error) throw error;
-    const p=await getTeacher();
-    if(!p) throw Error("This account is not registered as a CHELENQO teacher.");
-    $("loginCard").classList.add("hidden");$("dashboard").classList.remove("hidden");
-    await loadSubjects();
-    await loadExams();
-    msg("dashboardMessage","Signed in successfully.",true);
+    if(signInError) throw new Error("Sign-in failed: "+signInError.message);
+    if(!signInData?.user) throw new Error("Supabase did not return a signed-in user.");
+
+    // Authentication succeeded. Validate the school role separately from dashboard loading.
+    let profile;
+    try{
+      profile=await getTeacher();
+    }catch(profileError){
+      await supabase.auth.signOut();
+      throw profileError;
+    }
+    if(!profile){
+      await supabase.auth.signOut();
+      throw new Error("The account is signed in but has no active CHELENQO teacher profile.");
+    }
+
+    $("loginCard").classList.add("hidden");
+    $("dashboard").classList.remove("hidden");
+    msg("dashboardMessage","Signed in successfully. Loading your examinations...",true);
+    $("examRows").innerHTML='<tr><td colspan="9">Loading examinations...</td></tr>';
+    $("subjectsList").textContent="Loading assigned subjects...";
+
+    // A dashboard-data error must not sign out a teacher whose authentication succeeded.
+    const problems=[];
+    try{
+      await loadSubjects();
+    }catch(subjectError){
+      $("subjectsList").innerHTML='<p class="notice">Could not load assigned subjects: '+esc(subjectError.message||"Unknown error")+'</p>';
+      problems.push("Subjects: "+(subjectError.message||"could not load"));
+    }
+    try{
+      await loadExams();
+    }catch(examError){
+      $("examRows").innerHTML='<tr><td colspan="9">Could not load examinations: '+esc(examError.message||"Unknown error")+'</td></tr>';
+      problems.push("Examinations: "+(examError.message||"could not load"));
+    }
+
+    if(problems.length){
+      msg("dashboardMessage","You are signed in, but some dashboard data could not load. "+problems.join(" | "),false);
+    }else{
+      msg("dashboardMessage","Signed in successfully. Your teacher dashboard is ready.",true);
+    }
   }catch(err){
-    try{await supabase.auth.signOut();}catch(signOutError){console.error("Sign-out cleanup:",signOutError);}
     $("dashboard").classList.add("hidden");
     $("loginCard").classList.remove("hidden");
-    msg("loginMessage",err?.message||"Login failed. Check your internet connection and try again.");
+    msg("loginMessage",err?.message||"Login failed. Please try again.");
     console.error("Teacher sign-in error:",err);
   }finally{
-    teacherCaptchaToken = null;
-    if (window.turnstile && teacherTurnstileWidgetId !== null) {
+    teacherCaptchaToken=null;
+    if(window.turnstile&&teacherTurnstileWidgetId!==null){
       window.turnstile.reset(teacherTurnstileWidgetId);
     }
-    const captchaStatus = $("captchaMessage");
-    if (captchaStatus) captchaStatus.textContent = "Please complete security verification before signing in.";
+    const captchaStatus=$("captchaMessage");
+    if(captchaStatus) captchaStatus.textContent="Please complete security verification before signing in.";
     button.disabled=false;
     button.textContent="Sign in";
   }
@@ -326,8 +383,19 @@ $("loginForm").addEventListener("submit",async e=>{
 (async()=>{
   try{
     const p=await getTeacher();
-    if(p){$("loginCard").classList.add("hidden");$("dashboard").classList.remove("hidden");await loadSubjects();await loadExams();msg("dashboardMessage","Teacher session restored.",true);}
-  }catch(e){console.error(e);}
+    if(p){
+      $("loginCard").classList.add("hidden");
+      $("dashboard").classList.remove("hidden");
+      const problems=[];
+      try{await loadSubjects();}catch(e){problems.push("Subjects: "+(e.message||"could not load"));$("subjectsList").innerHTML='<p class="notice">'+esc(e.message||"Could not load assigned subjects.")+'</p>';}
+      try{await loadExams();}catch(e){problems.push("Examinations: "+(e.message||"could not load"));$("examRows").innerHTML='<tr><td colspan="9">'+esc(e.message||"Could not load examinations.")+'</td></tr>';}
+      if(problems.length) msg("dashboardMessage","Teacher session restored, but some data could not load. "+problems.join(" | "),false);
+      else msg("dashboardMessage","Teacher session restored.",true);
+    }
+  }catch(e){
+    console.error("Teacher session restore:",e);
+    msg("loginMessage",e.message||"Could not restore the teacher session. Please sign in again.");
+  }
 })();
 </script>
 </body>
