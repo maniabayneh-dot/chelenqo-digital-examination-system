@@ -34,10 +34,10 @@ table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;
 <section id="loginCard" class="card">
 <h2>Teacher Sign-in</h2>
 <p class="muted">Use your existing CHELENQO teacher email and password.</p>
-<form id="loginForm" onsubmit="return false;">
+<form id="loginForm" novalidate>
 <label>Email</label><input id="email" type="email" autocomplete="username" required placeholder="teacher@example.com">
 <label>Password</label><input id="password" type="password" autocomplete="current-password" required>
-<button class="primary" type="submit">Sign in</button>
+<button class="primary" id="teacherSignInButton" type="button">Sign in</button>
 <div id="teacherTurnstile" aria-label="Cloudflare security verification"></div>
 <p id="captchaMessage" class="muted">Complete security verification before signing in.</p>
 <p id="loginMessage" class="status error" role="alert"></p>
@@ -297,9 +297,18 @@ $("closeResultsButton").onclick=()=>$("resultsCard").classList.add("hidden");
 $("refreshExamsButton").onclick=async()=>{try{await loadExams();msg("dashboardMessage","Examinations refreshed.",true);}catch(e){msg("dashboardMessage",e.message);}};
 $("signOutButton").onclick=async()=>{await supabase.auth.signOut();location.href="teacher.html";};
 
-$("loginForm").addEventListener("submit",async e=>{
+$("teacherSignInButton").addEventListener("click",async e=>{
   e.preventDefault();
-  const button=$("loginForm").querySelector('button[type="submit"]');
+  const button=$("teacherSignInButton");
+
+  if(!$("email").value.trim() || !$("password").value){
+    msg("loginMessage","Enter both your teacher email and password.");
+    return;
+  }
+  if(!$("email").checkValidity()){
+    msg("loginMessage","Enter a valid teacher email address.");
+    return;
+  }
 
   if(!supabase){
     msg("loginMessage","Supabase did not load. Check your internet connection and refresh this page.");
