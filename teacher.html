@@ -34,7 +34,7 @@ table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;
 <section id="loginCard" class="card">
 <h2>Teacher Sign-in</h2>
 <p class="muted">Use your existing CHELENQO teacher email and password.</p>
-<form id="loginForm">
+<form id="loginForm" onsubmit="return false;">
 <label>Email</label><input id="email" type="email" autocomplete="username" required placeholder="teacher@example.com">
 <label>Password</label><input id="password" type="password" autocomplete="current-password" required>
 <button class="primary" type="submit">Sign in</button>
