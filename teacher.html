@@ -182,7 +182,7 @@ function addQuestion(data={}){
   '<div class="grid">'+
   ['A','B','C','D'].map((letter,i)=>'<div><label>Option '+letter+'</label><input class="opt" data-letter="'+letter+'" required value="'+esc((data.options||[])[i]||"")+'"></div>').join("")+
   '</div>'+
-  '<div class="grid"><div><label>Correct answer</label><select class="correct"><option>A</option><option>B</option><option>C</option><option>D</option></select></div><div><label>Marks</label><input class="marks" type="number" min="0.1" step="0.1" value="'+esc(data.marks||1)+'" required></div></div>'+
+  '<div class="grid"><div><label>Correct answer</label><select class="correct"><option>A</option><option>B</option><option>C</option><option>D</option></select></div><div><label>Marks</label><input class="marks" type="number" min="1" step="1" value="'+esc(data.marks||1)+'" required></div></div>'+
   '<label>Explanation (optional)</label><textarea class="explanation" placeholder="Optional explanation shown in teacher review">'+esc(data.explanation||"")+'</textarea>';
   div.querySelector(".correct").value=data.correct_option||"A";
   div.querySelector(".removeQuestion").onclick=()=>div.remove();
