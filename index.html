@@ -267,7 +267,7 @@ window.addEventListener("error",function(e){
 <p class="muted">Each question needs question, options, answer (zero-based index), and optional marks.</p>
 <button class="primary">Create examination</button><p id="teacherMessage" role="status"></p>
 </form>
-<hr><h3>Examinations</h3><div id="examList"></div>
+<hr><h3 id="examListHeading">My Examinations &amp; Publication Status</h3><p id="examListHelp" class="muted">Track the approval and publication status of examinations you created. Only published examinations are available to students.</p><div id="examStatusSummary" class="info"></div><div id="examList"></div>
 <div id="examPreviewPanel" class="card hidden" style="margin-top:16px">
   <div class="topline">
     <div>
@@ -1652,35 +1652,54 @@ async function loadExamApprovalHistory(examId, target){
  }catch(err){target.textContent=err.message||"Could not load approval history.";}
 }
 async function renderExamList(){
- const box=$("examList");box.textContent="Loading…";
+ const box=$("examList"),summary=$("examStatusSummary");
+ box.textContent="Loading…";if(summary)summary.textContent="";
  try{
   if(!await refreshAdmin()||!["admin","teacher"].includes(currentRole))throw Error("Authorized teacher or administrator sign-in required.");
-  const {data,error}=await db.from("exams").select("id,title,grade_level,duration_minutes,total_marks,is_published,approval_status,subject_id,semester,academic_year,created_by").order("created_at",{ascending:false});
+  const isTeacher=currentRole==="teacher";
+  $("examListHeading").textContent=isTeacher?"My Examinations & Publication Status":"All Examinations & Publication Status";
+  $("examListHelp").textContent=isTeacher
+   ?"These are examinations created by your teacher account. Check each status below. Only published examinations are available to students."
+   :"Review examination status, approval history and publication controls.";
+  let query=db.from("exams").select("id,title,grade_level,duration_minutes,total_marks,is_published,approval_status,subject_id,semester,academic_year,created_by").order("created_at",{ascending:false});
+  if(isTeacher)query=query.eq("created_by",currentUser.id);
+  const {data,error}=await query;
   if(error)throw error;
   const {data:subs,error:se}=await db.from("subjects").select("id,subject_name");if(se)throw se;
   const names=Object.fromEntries((subs||[]).map(s=>[s.id,s.subject_name]));
   box.innerHTML="";
-  (data||[]).forEach(ex=>{
+  const exams=data||[];
+  const counts={draft:0,pending:0,approved:0,rejected:0,published:0};
+  exams.forEach(ex=>{
+   const state=ex.is_published?"published":(ex.approval_status==="submitted"?"pending":(ex.approval_status==="approved"?"approved":(ex.approval_status==="rejected"?"rejected":"draft")));
+   counts[state]++;
+  });
+  if(summary){
+   summary.textContent="Total: "+exams.length+" | Draft: "+counts.draft+" | Pending: "+counts.pending+" | Approved: "+counts.approved+" | Rejected: "+counts.rejected+" | Published: "+counts.published;
+  }
+  exams.forEach(ex=>{
    const item=document.createElement("div");item.className="item";
    const title=document.createElement("strong");
    title.textContent=`Grade ${ex.grade_level} — ${names[ex.subject_id]||"Subject"}: ${ex.title}`;
-   const status=ex.is_published?"Published":(ex.approval_status==="submitted"?"Pending Administrator Approval":(ex.approval_status==="rejected"?"Rejected":"Draft"));
+   const state=ex.is_published?"published":(ex.approval_status==="submitted"?"pending":(ex.approval_status==="approved"?"approved":(ex.approval_status==="rejected"?"rejected":"draft")));
+   const labels={draft:"Draft",pending:"Pending Approval",approved:"Approved — Not Yet Published",rejected:"Rejected",published:"Published"};
+   const colors={draft:"#64748b",pending:"#b45309",approved:"#1d4ed8",rejected:"#b91c1c",published:"#15803d"};
+   const status=document.createElement("span");
+   status.textContent=labels[state];status.style.cssText="display:inline-block;margin:8px 0;padding:6px 10px;border-radius:20px;color:white;background:"+colors[state]+";font-size:13px;font-weight:700";
    const detail=document.createElement("p");detail.className="muted";
-   detail.textContent=ex.duration_minutes+" minutes | "+ex.total_marks+" marks | "+(ex.semester||"Semester not set")+" | "+(ex.academic_year||"Academic year not set")+" | "+status;
-   item.append(title,detail);
+   detail.textContent=ex.duration_minutes+" minutes | "+ex.total_marks+" marks | "+(ex.semester||"Semester not set")+" | "+(ex.academic_year||"Academic year not set");
+   item.append(title,status,detail);
    const previewBtn=document.createElement("button");
    previewBtn.type="button";previewBtn.className="primary";previewBtn.textContent="Preview Exam";
    previewBtn.addEventListener("click",()=>previewExam(ex));item.append(previewBtn);
-   if(currentRole==="teacher" && !ex.is_published && ex.created_by===currentUser?.id){
-    if(ex.approval_status==="draft" || ex.approval_status==="rejected"){
-     const submitBtn=document.createElement("button");
-     submitBtn.type="button";submitBtn.className="primary";submitBtn.textContent="Submit for Administrator Approval";
-     submitBtn.addEventListener("click",async()=>{
-      if(!confirm("Submit this examination to the administrator for approval?"))return;
-      await submitExamForApproval(ex.id);
-     });
-     item.append(submitBtn);
-    }
+   if(isTeacher && !ex.is_published && (ex.approval_status==="draft" || ex.approval_status==="rejected")){
+    const submitBtn=document.createElement("button");
+    submitBtn.type="button";submitBtn.className="primary";submitBtn.textContent=state==="rejected"?"Resubmit for Approval":"Submit for Approval";
+    submitBtn.addEventListener("click",async()=>{
+     if(!confirm("Submit this examination to the administrator for approval?"))return;
+     submitBtn.disabled=true;await submitExamForApproval(ex.id);
+    });
+    item.append(submitBtn);
    }
    if(currentRole==="admin"){
     const historyBtn=document.createElement("button");
@@ -1707,8 +1726,8 @@ async function renderExamList(){
    }
    box.append(item);
   });
-  if(!data?.length)box.textContent="No examinations have been created.";
- }catch(err){box.textContent="";message("teacherMessage",err.message||"Could not load examinations.","error");}
+  if(!exams.length)box.textContent=isTeacher?"You have not created any examinations yet.":"No examinations have been created.";
+ }catch(err){box.textContent="";if(summary)summary.textContent="";message("teacherMessage",err.message||"Could not load examinations.","error");}
 }
 function getResultGradeValue(){
  const select=$("resultGrade");
