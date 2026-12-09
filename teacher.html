@@ -412,57 +412,7 @@ $("signOutButton").onclick=async()=>{await supabase.auth.signOut();location.href
   }
 })();
 </script>
-<script>
-/* Independent sign-in handler: keeps the login button responsive even if dashboard code fails. */
-window.teacherSignIn = async function(event) {
-  if (event) event.preventDefault();
-  const button = document.getElementById("teacherSignInButton");
-  const status = document.getElementById("loginMessage");
-  const email = document.getElementById("email").value.trim();
-  const password = document.getElementById("password").value;
-  const show = (message) => { status.textContent = message; status.className = "status error"; };
-  if (!email || !password) { show("Enter both your teacher email and password."); return; }
-  if (!document.getElementById("email").checkValidity()) { show("Enter a valid teacher email address."); return; }
-  if (!window.supabase || !window.supabase.createClient) { show("Supabase library did not load. Refresh and check your connection."); return; }
-  if (!window.teacherCaptchaToken) { show("Please complete Cloudflare security verification before signing in."); return; }
-  button.disabled = true;
-  button.textContent = "Signing in...";
-  show("Checking your teacher account...");
-  try {
-    const client = window.supabase.createClient(
-      "https://yqwbdpsbtugunmtbvito.supabase.co",
-      "sb_publishable_fV-728OBBlzFUn3QVu3oDA_K7rQBzCw"
-    );
-    const result = await client.auth.signInWithPassword({
-      email, password, options: { captchaToken: window.teacherCaptchaToken }
-    });
-    if (result.error) throw result.error;
-    if (!result.data || !result.data.user) throw new Error("Authentication did not return a user.");
-    const profileResult = await client.from("profiles")
-      .select("id,full_name,role,school_id")
-      .eq("id", result.data.user.id).maybeSingle();
-    if (profileResult.error) throw profileResult.error;
-    const profile = profileResult.data;
-    if (!profile || String(profile.role || "").toLowerCase() !== "teacher" || profile.school_id !== "CHELENQO") {
-      await client.auth.signOut();
-      throw new Error("This account does not have an active CHELENQO teacher profile. Please use the main dashboard or ask the administrator to check the account role.");
-    }
-    window.location.reload();
-  } catch (error) {
-    show(error && error.message ? error.message : "Sign-in failed. Please try again.");
-    console.error("Standalone teacher sign-in:", error);
-  } finally {
-    button.disabled = false;
-    button.textContent = "Sign in";
-    window.teacherCaptchaToken = null;
-    if (window.turnstile && window.teacherTurnstileWidgetId !== undefined) {
-      try { window.turnstile.reset(window.teacherTurnstileWidgetId); } catch (_) {}
-    }
-    const captchaStatus = document.getElementById("captchaMessage");
-    if (captchaStatus) captchaStatus.textContent = "Please complete security verification before signing in.";
-  }
-};
-</script>
+
 
 </body>
 </html>
