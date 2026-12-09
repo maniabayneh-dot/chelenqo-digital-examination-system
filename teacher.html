@@ -19,6 +19,7 @@ button{border:0;border-radius:7px;padding:11px 15px;background:var(--blue);color
 .badge{display:inline-block;padding:5px 9px;border-radius:999px;background:#e2e8f0;font-size:12px;margin:2px}.published{background:#dcfce7;color:#166534}.draft{background:#fef3c7;color:#92400e}
 table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;padding:10px;border-bottom:1px solid #e2e8f0;font-size:14px}th{background:#f8fafc}.tablewrap{overflow:auto}
 #loginCard{max-width:520px;margin:35px auto}.status{min-height:22px;margin:8px 0}
+#teacherTurnstile{margin:16px 0;min-height:65px}
 @media(max-width:600px){.card{padding:15px}.question .grid{grid-template-columns:1fr}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
@@ -37,6 +38,8 @@ table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;
 <label>Email</label><input id="email" type="email" autocomplete="username" required placeholder="teacher@example.com">
 <label>Password</label><input id="password" type="password" autocomplete="current-password" required>
 <button class="primary" type="submit">Sign in</button>
+<div id="teacherTurnstile" aria-label="Cloudflare security verification"></div>
+<p id="captchaMessage" class="muted">Complete security verification before signing in.</p>
 <p id="loginMessage" class="status error" role="alert"></p>
 </form>
 <p class="muted"><a href="index.html">Return to the main examination system</a></p>
@@ -87,6 +90,36 @@ table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;
 </div>
 </section>
 </main>
+<script>
+"use strict";
+let teacherCaptchaToken = null;
+let teacherTurnstileWidgetId = null;
+
+window.onTeacherTurnstileLoad = function () {
+  const container = document.getElementById("teacherTurnstile");
+  if (!container || !window.turnstile) return;
+
+  teacherTurnstileWidgetId = window.turnstile.render(container, {
+    sitekey: "0x4AAAAAAGCCoGUVEAouz5uS",
+    callback: function (token) {
+      teacherCaptchaToken = token;
+      const status = document.getElementById("captchaMessage");
+      if (status) status.textContent = "Security verification complete.";
+    },
+    "expired-callback": function () {
+      teacherCaptchaToken = null;
+      const status = document.getElementById("captchaMessage");
+      if (status) status.textContent = "Verification expired. Please verify again.";
+    },
+    "error-callback": function () {
+      teacherCaptchaToken = null;
+      const status = document.getElementById("captchaMessage");
+      if (status) status.textContent = "Cloudflare verification could not load. Refresh the page and try again.";
+    }
+  });
+};
+</script>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTeacherTurnstileLoad&render=explicit" async defer></script>
 <script>
 "use strict";
 const SUPABASE_URL="https://yqwbdpsbtugunmtbvito.supabase.co";
@@ -237,11 +270,20 @@ $("loginForm").addEventListener("submit",async e=>{
   e.preventDefault();
   const button=$("loginForm").querySelector('button[type="submit"]');
   if(!supabase){msg("loginMessage","The security/login library did not load. Check your internet connection, refresh the page, and try again.");return;}
+  if (!teacherCaptchaToken) {
+    msg("loginMessage", "Please complete Cloudflare security verification before signing in.");
+    return;
+  }
+  const captchaToken = teacherCaptchaToken;
   button.disabled=true;
   button.textContent="Signing in...";
   msg("loginMessage","Connecting securely to CHELENQO...");
   try{
-    const {error}=await supabase.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+    const {error}=await supabase.auth.signInWithPassword({
+      email:$("email").value.trim(),
+      password:$("password").value,
+      options:{captchaToken}
+    });
     if(error) throw error;
     const p=await getTeacher();
     if(!p) throw Error("This account is not registered as a CHELENQO teacher.");
@@ -256,6 +298,12 @@ $("loginForm").addEventListener("submit",async e=>{
     msg("loginMessage",err?.message||"Login failed. Check your internet connection and try again.");
     console.error("Teacher sign-in error:",err);
   }finally{
+    teacherCaptchaToken = null;
+    if (window.turnstile && teacherTurnstileWidgetId !== null) {
+      window.turnstile.reset(teacherTurnstileWidgetId);
+    }
+    const captchaStatus = $("captchaMessage");
+    if (captchaStatus) captchaStatus.textContent = "Please complete security verification before signing in.";
     button.disabled=false;
     button.textContent="Sign in";
   }
