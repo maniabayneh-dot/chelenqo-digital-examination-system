@@ -507,121 +507,93 @@ function renderRoster(){
   visibleStudents.forEach((s,i)=>{const tr=document.createElement("tr");[i+1,s.student_code||"—",s.full_name||"—",s.grade_level??"—",s.section||"—",s.stream||"—"].forEach(v=>{const td=document.createElement("td");td.textContent=String(v);tr.append(td)});const actionTd=document.createElement("td");const btn=document.createElement("button");btn.type="button";btn.className="secondary";btn.textContent="Generate Transcript";btn.addEventListener("click",()=>generateStudentTranscript(s));actionTd.append(btn);tr.append(actionTd);body.append(tr)});
 }
 async function generateStudentTranscript(student){
-  const card=$("transcriptCard");card.classList.remove("hidden");card.scrollIntoView({behavior:"smooth",block:"start"});
-  $("transcriptMeta").textContent=(student.full_name||"Student")+" | "+(student.student_code||"")+" | Grade "+(student.grade_level||"")+" | "+(student.stream||"General")+" | Section "+(student.section||"");
-  $("transcriptPreview").innerHTML="";$("transcriptMessage").textContent="Loading academic records…";
+  const card=$("transcriptCard");
+  card.classList.remove("hidden");
+  card.scrollIntoView({behavior:"smooth",block:"start"});
+  $("transcriptMeta").textContent=(student.full_name||"Student")+" | "+(student.student_code||"")+" | Current Grade "+(student.grade_level||"")+" | "+(student.stream||"General")+" | Section "+(student.section||"");
+  $("transcriptPreview").innerHTML="";
+  $("transcriptMessage").textContent="Loading academic records...";
   try{
-    // The transcript uses the same academic_marks table as the Academic Roster.
-    // This makes marks entered/updated in the roster appear in the transcript.
-    const [mr,sr,rr]=await Promise.all([
+    const [mr,sr,er]=await Promise.all([
       client.from("academic_marks").select("id,student_id,subject_id,semester,academic_year,mark,max_mark").eq("student_id",student.id),
       client.from("subjects").select("id,subject_name,grade_level").in("grade_level",[9,10,11,12]).order("grade_level").order("subject_name"),
-      client.rpc("get_admin_student_results_v2",{p_grade_level:null,p_section:null,p_stream:null,p_subject_id:null,p_exam_id:null})
+      client.from("exam_attempts").select("id,score,status,submitted_at,exams(title,grade_level,total_marks,semester,academic_year,subjects(subject_name))").eq("student_id",student.id).order("submitted_at",{ascending:false})
     ]);
-    if(mr.error)throw mr.error;if(sr.error)throw sr.error;
-    if(rr.error)console.warn("CHELENQO transcript: online-result fallback unavailable:",rr.error.message);
+    if(mr.error)throw mr.error;
+    if(sr.error)throw sr.error;
+    if(er.error)console.warn("CHELENQO transcript: online examination results unavailable:",er.error.message);
 
-    const academicMarksForStudent=(mr.data||[]).filter(x=>String(x.student_id)===String(student.id));
-    const subjects=sr.data||[];
-    const grades=[9,10,11,12];
-
-    // Build transcript records from Academic Roster marks first.
-    const groups=new Map();
-    academicMarksForStudent.forEach(m=>{
-      const sub=subjects.find(s=>String(s.id)===String(m.subject_id));
-      if(!sub)return;
-      const grade=Number(sub.grade_level);
-      if(!grades.includes(grade))return;
-      const key=grade+"|"+String(sub.id);
-      if(!groups.has(key))groups.set(key,{grade,subject_id:String(sub.id),name:String(sub.subject_name||"").trim(),i:[],ii:[]});
-      const v=Number(m.mark);
-      if(!Number.isFinite(v))return;
-      const item={mark:v,max:Number(m.max_mark||100)};
-      if(String(m.semester||"").toLowerCase()==="semester i")groups.get(key).i.push(item);
-      else if(String(m.semester||"").toLowerCase()==="semester ii")groups.get(key).ii.push(item);
-    });
-
-    // If the Academic Roster has no marks for this student yet, retain the
-    // existing online-examination source so the transcript still works.
-    if(!groups.size && rr.data){
-      (rr.data||[]).filter(r=>String(r.student_id)===String(student.id)).forEach(r=>{
-        const grade=Number(r.grade_level),name=String(r.subject_name||"").trim();
-        if(!grades.includes(grade)||!name)return;
-        const key=grade+"|"+String(r.subject_id||name.toLowerCase());
-        if(!groups.has(key))groups.set(key,{grade,subject_id:String(r.subject_id||""),name,i:[],ii:[]});
-        const score=Number(r.score),total=Number(r.total_marks);
-        if(!Number.isFinite(score)||!Number.isFinite(total)||total<=0)return;
-        const item={mark:score,max:total};
-        if(String(r.semester||"").toLowerCase()==="semester i")groups.get(key).i.push(item);
-        else if(String(r.semester||"").toLowerCase()==="semester ii")groups.get(key).ii.push(item);
-      });
-    }
-
-    const avg=a=>{
-      if(!a.length)return null;
-      const max=a.reduce((x,y)=>x+y.max,0),mark=a.reduce((x,y)=>x+y.mark,0);
-      return max?Number((mark/max*100).toFixed(2)):null;
-    };
-    const finalFor=g=>{
-      const i=avg(g.i),ii=avg(g.ii);
-      return i!=null&&ii!=null?Number(((i+ii)/2).toFixed(2)):i!=null?i:ii!=null?ii:null;
-    };
-    const letter=p=>p==null?"—":p>=90?"A+":p>=80?"A":p>=70?"B":p>=60?"C":p>=50?"D":"F";
-
-    const subjectNames=[...new Set([...groups.values()].map(g=>g.name).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
-    const rows=subjectNames.map(name=>{
-      const cells={};
-      grades.forEach(g=>{
-        const candidates=[...groups.values()].filter(x=>x.grade===g&&x.name.toLowerCase()===name.toLowerCase());
-        if(!candidates.length){cells[g]={i:null,ii:null,f:null,status:"INCOMPLETE"};return;}
-        const b={i:[],ii:[]};candidates.forEach(x=>{b.i.push(...x.i);b.ii.push(...x.ii)});
-        const i=avg(b.i),ii=avg(b.ii),f=i!=null&&ii!=null?Number(((i+ii)/2).toFixed(2)):i!=null?i:ii!=null?ii:null;
-        cells[g]={i,ii,f,status:f==null?"INCOMPLETE":f>=50?"PASS":"FAIL"};
-      });
-      return {name,cells};
-    });
-
-    const allFinals=rows.flatMap(r=>grades.map(g=>r.cells[g].f)).filter(v=>v!=null);
-    const overall=allFinals.length?Number((allFinals.reduce((a,b)=>a+b,0)/allFinals.length).toFixed(2)):null;
-    const recordedSubjects=new Set();
-    rows.forEach(r=>grades.forEach(g=>{if(r.cells[g].f!=null)recordedSubjects.add(g+"|"+r.name.toLowerCase())}));
-    const sourceLabel=academicMarksForStudent.length
-      ?"Academic Roster (academic_marks)"
-      :(rr.data&&rr.data.some(r=>String(r.student_id)===String(student.id))
-        ?"Completed and graded online examinations"
-        :"No academic marks recorded");
-    const ref="CHELENQO-TR-"+String(student.student_code||"STUDENT").replace(/[^A-Za-z0-9-]/g,"-")+"-"+new Date().toISOString().slice(0,10).replace(/-/g,"");
+    const marks=mr.data||[], subjects=sr.data||[], attempts=er.error?[]:(er.data||[]);
     const esc=v=>String(v??"").replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[m]));
-
-    const cellHtml=c=>{
-      const line=(label,v)=>v==null?"<div><span style='color:#94a3b8'>"+label+": —</span></div>":"<div><b>"+label+":</b> "+v.toFixed(2)+"% <span style='color:#64748b'>("+letter(v)+")</span></div>";
-      return "<div style='line-height:1.45;min-width:125px'>"+line("S1",c.i)+line("S2",c.ii)+line("Annual",c.f)+"<div style='font-size:10px;margin-top:2px;color:"+(c.status==="PASS"?"#166534":c.status==="FAIL"?"#b42318":"#64748b")+"'>"+c.status+"</div></div>";
+    const pct=m=>{
+      const mark=Number(m.mark),max=Number(m.max_mark||100);
+      return Number.isFinite(mark)&&Number.isFinite(max)&&max>0?Number((mark/max*100).toFixed(2)):null;
+    };
+    const semesterValue=(grade,subjectId,year,semester)=>{
+      const matching=marks.filter(m=>String(m.subject_id)===String(subjectId)&&Number(subjects.find(s=>String(s.id)===String(m.subject_id))?.grade_level)===Number(grade)&&String(m.academic_year)===String(year)&&String(m.semester||"").toLowerCase()===semester.toLowerCase());
+      const values=matching.map(pct).filter(v=>v!==null);
+      return values.length?Number((values.reduce((a,b)=>a+b,0)/values.length).toFixed(2)):null;
+    };
+    const years=[...new Set(marks.map(m=>String(m.academic_year||"")).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+    const grades=[9,10,11,12];
+    const letter=v=>v==null?"—":v>=90?"A+":v>=80?"A":v>=70?"B":v>=60?"C":v>=50?"D":"F";
+    const cell=(i,ii)=>{
+      const annual=i!=null&&ii!=null?Number(((i+ii)/2).toFixed(2)):null;
+      const line=(label,v)=>"<div><b>"+label+":</b> "+(v==null?"—":v.toFixed(2)+"% ("+letter(v)+")")+"</div>";
+      return "<div style='line-height:1.5'>"+line("S1",i)+line("S2",ii)+line("Annual",annual)+"<div style='font-size:10px;color:"+(annual==null?"#92400e":annual>=50?"#166534":"#b42318")+"'>"+(annual==null?"INCOMPLETE":annual>=50?"PASS":"FAIL")+"</div></div>";
     };
 
-    const body=rows.map((r,i)=>"<tr><td style='border:1px solid #999;padding:7px;text-align:center'>"+(i+1)+"</td><td style='border:1px solid #999;padding:7px;text-align:left;white-space:nowrap'>"+esc(r.name)+"</td>"+grades.map(g=>"<td style='border:1px solid #999;padding:7px;text-align:center;vertical-align:top'>"+cellHtml(r.cells[g])+"</td>").join("")+"</tr>").join("");
+    let academicHtml="";
+    let cumulative=[];
+    if(years.length){
+      years.forEach(year=>{
+        grades.forEach(grade=>{
+          const gradeSubjects=subjects.filter(s=>Number(s.grade_level)===grade);
+          if(!gradeSubjects.length)return;
+          const hasAny=marks.some(m=>String(m.academic_year)===year&&gradeSubjects.some(s=>String(s.id)===String(m.subject_id)));
+          if(!hasAny)return;
+          const rows=gradeSubjects.map((s,i)=>{
+            const one=semesterValue(grade,s.id,year,"Semester I");
+            const two=semesterValue(grade,s.id,year,"Semester II");
+            const annual=one!=null&&two!=null?Number(((one+two)/2).toFixed(2)):null;
+            if(annual!=null)cumulative.push(annual);
+            return "<tr><td>"+(i+1)+"</td><td style='text-align:left'>"+esc(s.subject_name)+"</td><td>"+(one==null?"—":one.toFixed(2)+"%")+"</td><td>"+(two==null?"—":two.toFixed(2)+"%")+"</td><td><b>"+(annual==null?"—":annual.toFixed(2)+"%")+"</b></td><td>"+(annual==null?"INCOMPLETE":annual>=50?"PASS":"FAIL")+"</td></tr>";
+          }).join("");
+          const complete=gradeSubjects.map(s=>{
+            const a=semesterValue(grade,s.id,year,"Semester I"),b=semesterValue(grade,s.id,year,"Semester II");
+            return a!=null&&b!=null?(a+b)/2:null;
+          }).filter(v=>v!=null);
+          const avg=complete.length?complete.reduce((a,b)=>a+b,0)/complete.length:null;
+          academicHtml+="<h3 style='margin:22px 0 6px'>Grade "+grade+" — Academic Year "+esc(year)+"</h3><table style='width:100%;border-collapse:collapse;font-size:11px;margin-bottom:10px'><thead><tr><th> No. </th><th>Subject</th><th>Semester I</th><th>Semester II</th><th>Annual</th><th>Condition</th></tr></thead><tbody>"+rows+"</tbody></table><p><b>Grade "+grade+" annual average:</b> "+(avg==null?"—":avg.toFixed(2)+"%")+" &nbsp; <b>Complete subjects:</b> "+complete.length+" / "+gradeSubjects.length+"</p>";
+        });
+      });
+    }else{
+      academicHtml="<p>No academic marks have been entered in the Academic Roster yet. Subject rows will appear when academic records are saved.</p>";
+    }
+    const cumulativeAverage=cumulative.length?cumulative.reduce((a,b)=>a+b,0)/cumulative.length:null;
 
-    const gradeSummaries=grades.map(g=>{
-      const vals=rows.map(r=>r.cells[g].f).filter(v=>v!=null);
-      const a=vals.length?Number((vals.reduce((x,y)=>x+y,0)/vals.length).toFixed(2)):null;
-      return "<div><b>Grade "+g+" Average:</b> "+(a==null?"—":a.toFixed(2)+"%")+" &nbsp; <b>Subjects:</b> "+vals.length+"</div>";
+    const onlineRows=attempts.map((a,i)=>{
+      const ex=a.exams||{};
+      const title=ex.title||"Examination";
+      const subject=ex.subjects?.subject_name||"—";
+      const score=a.score==null?null:Number(a.score);
+      const total=ex.total_marks==null?null:Number(ex.total_marks);
+      const result=score==null?"Not graded":(total!=null&&total>0?score+" / "+total+" ("+(score/total*100).toFixed(1)+"%)":String(score));
+      const date=a.submitted_at?new Date(a.submitted_at).toLocaleString():"—";
+      return "<tr><td>"+(i+1)+"</td><td style='text-align:left'>"+esc(title)+"</td><td>"+esc(subject)+"</td><td>"+esc(ex.grade_level||"—")+"</td><td>"+esc(ex.semester||"—")+"</td><td>"+esc(ex.academic_year||"—")+"</td><td>"+esc(result)+"</td><td>"+esc(a.status||"—")+"</td><td>"+esc(date)+"</td></tr>";
     }).join("");
-
-    $("transcriptPreview").innerHTML="<div id='transcriptDocument' style='border:1px solid #cbd5e1;padding:24px;background:#fff;color:#172554'>"+
-      "<div style='text-align:center'><h1 style='margin:0;font-size:24px'>CHELENQO SECONDARY SCHOOL</h1><h2 style='margin:8px 0'>OFFICIAL STUDENT TRANSCRIPT</h2><p>Academic Record — Grades 9–12</p></div><hr>"+
-      "<div style='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px'><div><b>Student Name:</b> "+esc(student.full_name)+"</div><div><b>Student ID:</b> "+esc(student.student_code||"—")+"</div><div><b>Current Grade:</b> "+esc(student.grade_level)+"</div><div><b>Stream:</b> "+esc(student.stream||"General")+"</div><div><b>Section:</b> "+esc(student.section||"—")+"</div><div><b>Transcript Ref:</b> "+esc(ref)+"</div></div>"+
-      "<p style='margin-top:16px'><b>Result source:</b> "+esc(sourceLabel)+".</p>"+
-      "<div style='overflow:auto'><table style='width:100%;min-width:900px;border-collapse:collapse;margin-top:14px;font-size:11px'><thead><tr><th style='border:1px solid #999;padding:8px;background:#eef2f7'>No.</th><th style='border:1px solid #999;padding:8px;background:#eef2f7;text-align:left'>Subject</th>"+grades.map(g=>"<th style='border:1px solid #999;padding:8px;background:#eef2f7'>Grade "+g+"<br><span style='font-weight:normal'>S1 / S2 / Annual</span></th>").join("")+"</tr></thead><tbody>"+body+"</tbody></table></div>"+
-      "<div style='margin-top:18px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px'>"+gradeSummaries+"</div>"+
-      "<div style='margin-top:18px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0'><b>Cumulative Overall Average:</b> "+(overall==null?"—":overall.toFixed(2)+"%")+" &nbsp;&nbsp; <b>Subject/Grade Records:</b> "+recordedSubjects.size+"</div>"+
-      "<p style='margin-top:18px;color:#64748b;font-size:12px'>A dash (—) means that no recorded mark is currently available for that subject and grade. Annual is calculated from Semester I and Semester II when both are available.</p>"+
-      "<div style='display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:48px;text-align:center'><div>________________________<br>Authorized Administrator</div><div>________________________<br>Principal / Authorized Officer</div><div>________________________<br>Official School Stamp</div></div></div>";
-
-    $("transcriptMessage").textContent="Transcript generated successfully from the Academic Roster records. Reference: "+ref+".";
+    const onlineHtml=attempts.length
+      ?"<h2 style='margin-top:28px'>Online Examination Results (Separate Record)</h2><p>These results are displayed separately and are not added to official academic marks.</p><table style='width:100%;border-collapse:collapse;font-size:10px'><thead><tr><th>No.</th><th>Examination</th><th>Subject</th><th>Grade</th><th>Semester</th><th>Year</th><th>Score</th><th>Status</th><th>Submitted</th></tr></thead><tbody>"+onlineRows+"</tbody></table>"
+      :"<h2 style='margin-top:28px'>Online Examination Results</h2><p>No online examination attempts were found.</p>";
+    const ref="CHELENQO-TR-"+String(student.student_code||"STUDENT").replace(/[^A-Za-z0-9-]/g,"-")+"-"+new Date().toISOString().slice(0,10).replace(/-/g,"");
+    $("transcriptPreview").innerHTML="<div id='transcriptDocument' style='border:1px solid #cbd5e1;padding:24px;background:#fff;color:#172554'><div style='text-align:center'><h1 style='margin:0;font-size:24px'>CHELENQO SECONDARY SCHOOL</h1><h2>STUDENT ACADEMIC TRANSCRIPT</h2><p>Grades 9–12</p></div><hr><div style='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px'><div><b>Student Name:</b> "+esc(student.full_name)+"</div><div><b>Student ID:</b> "+esc(student.student_code||"—")+"</div><div><b>Current Grade:</b> "+esc(student.grade_level)+"</div><div><b>Stream:</b> "+esc(student.stream||"General")+"</div><div><b>Section:</b> "+esc(student.section||"—")+"</div><div><b>Transcript Ref:</b> "+esc(ref)+"</div></div><h2 style='margin-top:22px'>Official Academic Marks</h2>"+academicHtml+"<div style='margin-top:18px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0'><b>Cumulative average of complete subject-year records:</b> "+(cumulativeAverage==null?"—":cumulativeAverage.toFixed(2)+"%")+"<p style='margin-bottom:0;font-size:11px'>Annual marks are calculated only when both Semester I and Semester II marks are available. Missing marks remain blank. Class rank is not displayed because a verified historical class-ranking dataset is not yet available.</p></div>"+onlineHtml+"<div style='display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:48px;text-align:center'><div>________________________<br>Authorized Administrator</div><div>________________________<br>Principal / Authorized Officer</div><div>________________________<br>Official School Stamp</div></div></div>";
+    $("transcriptMessage").textContent="Transcript generated. Academic marks and online examination results are kept separate. Reference: "+ref+".";
   }catch(err){
-    $("transcriptPreview").innerHTML="<div class='message'>Could not generate transcript: "+String(err.message||err)+"</div>";
+    $("transcriptPreview").innerHTML="<div class='message'>Could not generate transcript: "+escTranscriptError(err.message||String(err))+"</div>";
     $("transcriptMessage").textContent="";
   }
 }
+function escTranscriptError(v){return String(v??"").replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[m]));}
 function safeCsv(v){let s=String(v??"");if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}
 function exportCsv(){
   const rows=[["No.","Student ID","Full name","Grade","Section","Stream"],...visibleStudents.map((s,i)=>[i+1,s.student_code,s.full_name,s.grade_level,s.section,s.stream])];
