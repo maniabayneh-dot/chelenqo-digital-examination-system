@@ -37,7 +37,7 @@ table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;
 <form id="loginForm" novalidate>
 <label>Email</label><input id="email" type="email" autocomplete="username" required placeholder="teacher@example.com">
 <label>Password</label><input id="password" type="password" autocomplete="current-password" required>
-<button class="primary" id="teacherSignInButton" type="button">Sign in</button>
+<button class="primary" id="teacherSignInButton" type="button" onclick="teacherSignIn(event)">Sign in</button>
 <div id="teacherTurnstile" aria-label="Cloudflare security verification"></div>
 <p id="captchaMessage" class="muted">Complete security verification before signing in.</p>
 <p id="loginMessage" class="status error" role="alert"></p>
@@ -133,7 +133,7 @@ function msg(id,text,ok=false){$(id).textContent=text;$(id).className="status "+
 function esc(v){return String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]||c));}
 
 // Attach sign-in before the rest of the dashboard initializes.
-$("teacherSignInButton").addEventListener("click",async e=>{
+window.teacherSignIn=async function(e){
   e.preventDefault();
   const button=$("teacherSignInButton");
 
@@ -223,7 +223,7 @@ $("teacherSignInButton").addEventListener("click",async e=>{
     button.disabled=false;
     button.textContent="Sign in";
   }
-});
+};
 
 async function getTeacher(){
   if(!supabase) throw new Error("Supabase client did not load. Refresh the page and check your internet connection.");
