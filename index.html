@@ -28,7 +28,7 @@ textarea{min-height:190px;font-family:monospace;font-size:14px}.grid{display:gri
 .option input{display:inline-block;width:auto;margin:0 10px 0 0}#timer{font-size:20px;color:var(--red)}
 .question{font-size:19px;font-weight:bold;margin:20px 0}footer{text-align:center;padding:20px;color:#64748b}
 @media(max-width:520px){.card{padding:15px}button{padding:11px 12px}}
-</style>
+.review-grid{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}.review-grid button{min-width:44px;margin:0}.review-grid button.answered{background:#15803d}.review-grid button.unanswered{background:#b91c1c}#reviewPanel h3{margin-bottom:6px}#reviewPanel p{line-height:1.5}</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -100,12 +100,23 @@ window.addEventListener("error",function(e){
 
 <section id="examPanel" class="card hidden">
 <div class="info"><span id="examStudentLabel"></span><span id="timer">00:00</span></div><hr>
-<div class="info"><span id="questionNumber"></span><span id="answeredCount"></span></div>
-<p id="questionText" class="question"></p>
-<div id="options"></div><hr>
-<button id="previousBtn" type="button" class="secondary">Previous</button>
-<button id="nextBtn" type="button">Next</button>
-<button id="submitBtn" type="button" class="danger">Submit examination</button>
+<div id="questionWorkspace">
+ <div class="info"><span id="questionNumber"></span><span id="answeredCount"></span></div>
+ <p id="questionText" class="question"></p>
+ <div id="options"></div><hr>
+ <button id="previousBtn" type="button" class="secondary">Previous</button>
+ <button id="nextBtn" type="button">Next</button>
+ <button id="submitBtn" type="button" class="danger">Review before submit</button>
+</div>
+<div id="reviewPanel" class="hidden" aria-live="polite">
+ <h2>Review Your Answers</h2>
+ <p>Check your progress. Select any question number to return to it before submitting.</p>
+ <div class="info"><strong id="reviewAnsweredCount"></strong><strong id="reviewUnansweredCount"></strong></div>
+ <h3>Answered questions</h3><div id="reviewAnsweredList" class="review-grid"></div>
+ <h3>Unanswered questions</h3><div id="reviewUnansweredList" class="review-grid"></div>
+ <button id="backToQuestionsBtn" type="button" class="secondary">Return to examination</button>
+ <button id="confirmSubmitBtn" type="button" class="danger">Confirm and submit examination</button>
+</div>
 <p id="examMessage" role="alert"></p>
 </section>
 
@@ -968,7 +979,8 @@ function updateTimer(){
 }
 function renderQuestion(){
  const q=questions[currentQuestion];$("questionNumber").textContent=`Question ${currentQuestion+1} of ${questions.length}`;
- $("answeredCount").textContent=`Answered: ${Object.keys(answers).length}`;$("questionText").textContent=q.question_text;
+ const answeredTotal=questions.filter(item=>answers[item.id]!==undefined&&answers[item.id]!==null&&String(answers[item.id]).trim()!=="").length;
+ $("answeredCount").textContent=`Answered: ${answeredTotal} / ${questions.length}`;$("questionText").textContent=q.question_text;
  const box=$("options");box.innerHTML="";
  q.options.forEach((opt,i)=>{
   const label=document.createElement("label");label.className="option";
@@ -978,9 +990,22 @@ function renderQuestion(){
  });
  $("previousBtn").disabled=currentQuestion===0;$("nextBtn").disabled=currentQuestion===questions.length-1;
 }
+function showAnswerReview(){
+ const answered=questions.map((q,i)=>({q,i})).filter(x=>answers[x.q.id]!==undefined&&answers[x.q.id]!==null&&String(answers[x.q.id]).trim()!=="");
+ const unanswered=questions.map((q,i)=>({q,i})).filter(x=>!(answers[x.q.id]!==undefined&&answers[x.q.id]!==null&&String(answers[x.q.id]).trim()!==""));
+ $("reviewAnsweredCount").textContent=`Answered: ${answered.length} of ${questions.length}`;
+ $("reviewUnansweredCount").textContent=`Unanswered: ${unanswered.length}`;
+ const fill=(id,items,kind)=>{const box=$(id);box.innerHTML="";if(!items.length){const note=document.createElement("p");note.textContent="None";box.append(note);return;}items.forEach(({i})=>{const b=document.createElement("button");b.type="button";b.className=kind;b.textContent=String(i+1);b.setAttribute("aria-label",`Go to question ${i+1}`);b.addEventListener("click",()=>{currentQuestion=i;showQuestionWorkspace();renderQuestion();});box.append(b);});};
+ fill("reviewAnsweredList",answered,"answered");
+ fill("reviewUnansweredList",unanswered,"unanswered");
+ $("questionWorkspace").classList.add("hidden");$("reviewPanel").classList.remove("hidden");
+}
+function showQuestionWorkspace(){$("reviewPanel").classList.add("hidden");$("questionWorkspace").classList.remove("hidden");}
 $("previousBtn").addEventListener("click",()=>{if(currentQuestion>0){currentQuestion--;renderQuestion();}});
 $("nextBtn").addEventListener("click",()=>{if(currentQuestion<questions.length-1){currentQuestion++;renderQuestion();}});
-$("submitBtn").addEventListener("click",()=>submitExam(false));
+$("submitBtn").addEventListener("click",()=>{showAnswerReview();if(answersDirty)saveExamAnswers();});
+$("backToQuestionsBtn").addEventListener("click",showQuestionWorkspace);
+$("confirmSubmitBtn").addEventListener("click",()=>submitExam(false));
 function scheduleAutoSubmitRetry(){
  clearTimeout(autoSubmitRetryHandle);
  if(!autoSubmitStarted||!attemptId||!activeExam)return;
