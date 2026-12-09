@@ -92,7 +92,7 @@ table{width:100%;border-collapse:collapse;min-width:760px}th,td{text-align:left;
 const SUPABASE_URL="https://yqwbdpsbtugunmtbvito.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_fV-728OBBlzFUn3QVu3oDA_K7rQBzCw";
 const REQUIRED_SCHOOL_ID="CHELENQO";
-const supabase=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+const supabase=window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY) : null;
 let currentUser=null, subjects=[], exams=[];
 
 const $=id=>document.getElementById(id);
@@ -234,15 +234,31 @@ $("refreshExamsButton").onclick=async()=>{try{await loadExams();msg("dashboardMe
 $("signOutButton").onclick=async()=>{await supabase.auth.signOut();location.href="teacher.html";};
 
 $("loginForm").addEventListener("submit",async e=>{
-  e.preventDefault();msg("loginMessage","");
-  const {error}=await supabase.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
-  if(error){msg("loginMessage",error.message);return;}
+  e.preventDefault();
+  const button=$("loginForm").querySelector('button[type="submit"]');
+  if(!supabase){msg("loginMessage","The security/login library did not load. Check your internet connection, refresh the page, and try again.");return;}
+  button.disabled=true;
+  button.textContent="Signing in...";
+  msg("loginMessage","Connecting securely to CHELENQO...");
   try{
+    const {error}=await supabase.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+    if(error) throw error;
     const p=await getTeacher();
-    if(!p){await supabase.auth.signOut();throw Error("This account is not registered as a CHELENQO teacher.");}
+    if(!p) throw Error("This account is not registered as a CHELENQO teacher.");
     $("loginCard").classList.add("hidden");$("dashboard").classList.remove("hidden");
-    await loadSubjects();await loadExams();msg("dashboardMessage","Signed in successfully.",true);
-  }catch(err){await supabase.auth.signOut();$("dashboard").classList.add("hidden");$("loginCard").classList.remove("hidden");msg("loginMessage",err.message||"Teacher access could not be loaded.");}
+    await loadSubjects();
+    await loadExams();
+    msg("dashboardMessage","Signed in successfully.",true);
+  }catch(err){
+    try{await supabase.auth.signOut();}catch(signOutError){console.error("Sign-out cleanup:",signOutError);}
+    $("dashboard").classList.add("hidden");
+    $("loginCard").classList.remove("hidden");
+    msg("loginMessage",err?.message||"Login failed. Check your internet connection and try again.");
+    console.error("Teacher sign-in error:",err);
+  }finally{
+    button.disabled=false;
+    button.textContent="Sign in";
+  }
 });
 
 (async()=>{
