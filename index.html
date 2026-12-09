@@ -668,7 +668,7 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{
  auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}
 });
 const panels=["studentPanel","examPanel","resultPanel","loginPanel","resetPanel","newPasswordPanel","teacherPanel","resultsPanel"];
-let student=null, activeExam=null, questions=[], answers={}, currentQuestion=0, attemptId=null;
+let student=null, currentUser=null, activeExam=null, questions=[], answers={}, currentQuestion=0, attemptId=null;
 let timerHandle=null, autoSubmitRetryHandle=null, answerSaveHandle=null, submitInFlight=false, answersDirty=false, secondsLeft=0, examDeadlineMs=0, autoSubmitStarted=false, authenticatedAdmin=false, currentRole=null, currentSubjects=[];
 let studentMustChangePassword=false, generatedStudentAccounts=[];
 let studentCurrentPassword="";
@@ -685,7 +685,7 @@ async function refreshAdmin(){
  setAdmin(!!ok,session.user.id,ok?p.role:null);return !!ok;
 }
 function setAdmin(ok,id=null,role=null){
- authenticatedAdmin=ok;currentRole=ok?role:null;
+ authenticatedAdmin=ok;currentRole=ok?role:null;currentUser=ok&&id?{id}:null;
  $("teacherTab").classList.toggle("hidden",!ok);
  $("resultsTab").classList.toggle("hidden",!ok||role!=="admin");
  $("signOutTab").classList.toggle("hidden",!ok);
