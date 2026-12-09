@@ -222,13 +222,15 @@ $("previewButton").onclick=()=>{
 async function loadExams(){
   const {data,error}=await supabase.rpc("teacher_list_my_exams_with_status");
   if(error) throw error;
+
   exams=data||[];
-  $("examRows").innerHTML=exams.length?exams.map(e=>{
-    const approval=String(e.approval_status|| (e.is_published?"approved":"draft")).toLowerCase();
-    let status="",action="";
+  $("examRows").innerHTML=exams.length ? exams.map(e=>{
+    const approval=String(e.approval_status || (e.is_published ? "approved" : "draft")).toLowerCase();
+    let status="", action="";
+
     if(e.is_published){
       status='<span class="badge published">Published</span>';
-      action='<button type="button" onclick="showResults(\\''+e.id+'\\',\\''+esc(e.title).replace(/'/g,"&#39;")+'\\')">Results</button>';
+      action='<button type="button" data-action="results" data-id="'+esc(e.id)+'" data-title="'+esc(e.title)+'">Results</button>';
     }else if(approval==="submitted"){
       status='<span class="badge draft">Pending administrator approval</span>';
       action='<span class="muted">Waiting for review</span>';
@@ -240,11 +242,23 @@ async function loadExams(){
       action='<span class="muted">Contact administrator</span>';
     }else{
       status='<span class="badge draft">Draft</span>';
-      action='<button type="button" class="primary" onclick="submitForApproval(\\''+e.id+'\\')">Submit for Approval</button>';
+      action='<button type="button" class="primary" data-action="approval" data-id="'+esc(e.id)+'">Submit for Approval</button>';
     }
-    return '<tr><td>'+esc(e.title)+'</td><td>'+esc(e.subject_name)+'</td><td>'+e.grade_level+'</td><td>'+e.duration_minutes+' min</td><td>'+e.total_marks+'</td><td>'+esc(e.semester||"")+'</td><td>'+esc(e.academic_year||"")+'</td><td>'+status+'</td><td>'+action+'</td></tr>';
-  }).join(""):'<tr><td colspan="9">No examinations created yet.</td></tr>';
+
+    return '<tr><td>'+esc(e.title)+'</td><td>'+esc(e.subject_name)+'</td><td>'+esc(e.grade_level)+'</td><td>'+esc(e.duration_minutes)+' min</td><td>'+esc(e.total_marks)+'</td><td>'+esc(e.semester||"")+'</td><td>'+esc(e.academic_year||"")+'</td><td>'+status+'</td><td>'+action+'</td></tr>';
+  }).join("") : '<tr><td colspan="9">No examinations created yet.</td></tr>';
 }
+
+$("examRows").addEventListener("click",async function(event){
+  const button=event.target.closest("button[data-action]");
+  if(!button) return;
+  const id=button.dataset.id;
+  if(button.dataset.action==="results"){
+    await showResults(id,button.dataset.title);
+  }else if(button.dataset.action==="approval"){
+    await submitForApproval(id);
+  }
+});
 
 async function submitForApproval(id){
   if(!confirm("Submit this examination to the administrator for approval?")) return;
