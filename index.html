@@ -854,7 +854,7 @@ $("studentLoginForm").addEventListener("submit",async e=>{
    options:{captchaToken:studentCaptchaToken}
   });
   resetCaptcha("student");
-  if(loginError)throw Error("Student ID or password is incorrect.");
+  if(loginError)throw loginError;
   /* Password is never stored in JavaScript after authentication. */
   const {data:profile,error:profileError}=await db.from("profiles")
    .select("role,school_id,student_code,must_change_password,stream")
