@@ -213,6 +213,7 @@ function onResetCaptchaError(code){
 let allStudents=[],visibleStudents=[];
 let academicStudents=[],academicSubjects=[],academicMarks=[],academicRows=[];
 
+function friendlyAdminAuthError(err){const raw=String(err?.message||err||"");const lower=raw.toLowerCase();if(/invalid login credentials|invalid credentials|user not found/.test(lower))return "Administrator email or password is incorrect. Check your details and try again.";if(/captcha|turnstile/.test(lower))return "Cloudflare verification expired or was rejected. Complete the security check again.";if(/failed to fetch|network|fetch error|timeout|offline/.test(lower))return "CHELENQO sign-in service cannot be reached. Check your internet connection and try again.";if(/too many requests|rate limit/.test(lower))return "Too many sign-in attempts. Wait a few minutes before trying again.";return raw||"Administrator sign-in failed. Please try again.";}
 function addPasswordVisibilityToggles(){document.querySelectorAll('input[type="password"]').forEach(input=>{if(input.dataset.visibilityReady==="1")return;input.dataset.visibilityReady="1";const wrap=document.createElement("div");wrap.className="password-field";input.parentNode.insertBefore(wrap,input);wrap.appendChild(input);const toggle=document.createElement("button");toggle.type="button";toggle.className="password-toggle";toggle.textContent="Show";toggle.setAttribute("aria-label","Show password");toggle.setAttribute("aria-pressed","false");toggle.addEventListener("click",()=>{const reveal=input.type==="password";input.type=reveal?"text":"password";toggle.textContent=reveal?"Hide":"Show";toggle.setAttribute("aria-label",reveal?"Hide password":"Show password");toggle.setAttribute("aria-pressed",String(reveal));});wrap.appendChild(toggle);});}
 function setMessage(id,text,success=false){
   const el=$(id); el.textContent=text; el.className=success?"message success":"message";
@@ -611,7 +612,7 @@ $("loginForm").addEventListener("submit",async e=>{
     const {data,error}=await client.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value,options:{captchaToken:loginCaptchaToken}});
     if(error)throw new Error(error.message);
     await verifyAndShow(data.user);
-  }catch(err){showLogin(err.message||"Sign-in failed.");}
+  }catch(err){showLogin(friendlyAdminAuthError(err));}
   finally{b.disabled=false;b.textContent="Sign in";resetLoginCaptcha();}
 });
 
