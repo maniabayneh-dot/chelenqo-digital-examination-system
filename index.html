@@ -27,6 +27,8 @@ textarea{min-height:190px;font-family:monospace;font-size:14px}.grid{display:gri
 .option{display:block;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:7px;padding:13px;margin:10px 0;cursor:pointer;font-weight:normal}
 .option input{display:inline-block;width:auto;margin:0 10px 0 0}#timer{font-size:20px;color:var(--red)}
 .question{font-size:19px;font-weight:bold;margin:20px 0}footer{text-align:center;padding:20px;color:#64748b}
+.school-brand{display:flex;align-items:center;justify-content:center;gap:12px}.school-mark{width:62px;height:62px;flex:0 0 62px;filter:drop-shadow(0 2px 2px #0002)}.school-brand-copy{text-align:left}.school-brand-copy h1{margin:2px 0;font-size:clamp(19px,4vw,28px)}.school-brand-copy p{margin:4px 0}.password-field{display:flex;align-items:stretch;gap:6px}.password-field input{flex:1;min-width:0}.password-toggle{margin:6px 0 12px;min-width:76px;padding:8px 10px;background:#475569;font-size:14px}.support-note{margin:12px 0;padding:11px 12px;border-left:4px solid #1769aa;background:#eff6ff;border-radius:6px;color:#1e3a8a;line-height:1.45}
+@media(max-width:520px){header{padding:16px 10px}.school-mark{width:50px;height:50px;flex-basis:50px}.school-brand{gap:9px}.container{margin:12px auto;padding:0 10px}.card{padding:14px}nav{gap:6px;padding:8px}nav button{min-width:calc(50% - 8px);flex:1}button{min-height:42px}}
 @media(max-width:520px){.card{padding:15px}button{padding:11px 12px}}
 .review-grid{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}.review-grid button{min-width:44px;margin:0}.review-grid button.answered{background:#15803d}.review-grid button.unanswered{background:#b91c1c}#reviewPanel h3{margin-bottom:6px}#reviewPanel p{line-height:1.5}</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
@@ -47,9 +49,10 @@ window.addEventListener("error",function(e){
 </head>
 <body>
 <header>
-<h1>CHELENQO SECONDARY SCHOOL</h1>
-<p>Digital Examination System</p>
-<p>Grades 9–12 | Student Examinations and Teacher Dashboard</p>
+<div class="school-brand">
+<svg class="school-mark" viewBox="0 0 100 100" role="img" aria-label="Temporary CHELENQO school emblem"><path d="M50 5 88 19v29c0 23-15 38-38 47C27 86 12 71 12 48V19Z" fill="#fff" stroke="#fbbf24" stroke-width="4"/><path d="M24 27h52v35H24z" fill="#123c69"/><path d="M50 27v35M29 34h16M55 34h16M29 42h16M55 42h16" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="m35 72 10 8 21-19" fill="none" stroke="#15803d" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<div class="school-brand-copy"><h1>CHELENQO SECONDARY SCHOOL</h1><p>Digital Examination System</p><p>Grades 9–12 | Student Examinations and Teacher Dashboard</p></div>
+</div>
 </header>
 <nav>
 <button id="studentTab" type="button">Student Examination</button>
@@ -62,6 +65,7 @@ window.addEventListener("error",function(e){
 <section id="studentPanel" class="card">
 <h2>CHELENQO Student Login</h2>
 <p>Use your permanent CHELENQO student ID and password. You can sign in on any school laboratory computer.</p>
+<p class="support-note"><strong>Forgot your password?</strong> Contact the CHELENQO school administrator and request a new temporary password. For your protection, do not share your password with classmates.</p>
 <form id="studentLoginForm">
 <label for="studentIdInput">Student ID</label>
 <input id="studentIdInput" maxlength="40" required autocomplete="username" autocapitalize="characters" placeholder="CHS-09-0001">
@@ -664,7 +668,9 @@ $("newPasswordForm").addEventListener("submit",async e=>{
   if(error)throw error;
   message("newPasswordMessage","Password changed successfully. You can now sign in with your new password.","success");
   $("newPasswordForm").reset();
-  setTimeout(async()=>{
+  setTimeoutaddPasswordVisibilityToggles();
+
+(async()=>{
    await db.auth.signOut();
    openLoginPanel();
   },1500);
@@ -684,8 +690,10 @@ let timerHandle=null, autoSubmitRetryHandle=null, answerSaveHandle=null, submitI
 let studentMustChangePassword=false, generatedStudentAccounts=[];
 let studentCurrentPassword="";
 
-function showPanel(id){panels.forEach(p=>$(p).classList.toggle("hidden",p!==id));}
+function showPanel(id){panels.forEach(p=>$(p).classList.toggle("hidden",p!==id));const kind=id==="studentPanel"?"student":id==="loginPanel"?"staff":id==="resetPanel"?"reset":null;if(kind&&captchaWidget(kind)===null)waitForTurnstile(kind);}
 function message(id,text,kind="error"){$(id).textContent=text;$(id).className=kind;}
+function friendlyAuthError(err,context){const raw=String(err?.message||err||"");const lower=raw.toLowerCase();if(/invalid login credentials|invalid credentials|user not found/.test(lower))return context==="student"?"Student ID or password is incorrect. Check your details and try again.":"Email or password is incorrect. Check your details and try again.";if(/captcha|turnstile/.test(lower))return "Security verification expired or was rejected. Complete the verification again, then retry.";if(/failed to fetch|network|fetch error|timeout|offline/.test(lower))return "CHELENQO sign-in service cannot be reached. Check your internet connection and try again.";if(/too many requests|rate limit/.test(lower))return "Too many sign-in attempts. Please wait a few minutes before trying again.";return raw||"Sign-in could not be completed. Please try again.";}
+function addPasswordVisibilityToggles(){document.querySelectorAll('input[type="password"]').forEach(input=>{if(input.dataset.visibilityReady==="1")return;input.dataset.visibilityReady="1";const wrap=document.createElement("div");wrap.className="password-field";input.parentNode.insertBefore(wrap,input);wrap.appendChild(input);const toggle=document.createElement("button");toggle.type="button";toggle.className="password-toggle";toggle.textContent="Show";toggle.setAttribute("aria-label","Show password");toggle.setAttribute("aria-pressed","false");toggle.addEventListener("click",()=>{const reveal=input.type==="password";input.type=reveal?"text":"password";toggle.textContent=reveal?"Hide":"Show";toggle.setAttribute("aria-label",reveal?"Hide password":"Show password");toggle.setAttribute("aria-pressed",String(reveal));});wrap.appendChild(toggle);});}
 function escapeCsv(v){return '"'+String(v??"").replace(/"/g,'""')+'"';}
 
 async function refreshAdmin(){
@@ -815,7 +823,7 @@ async function restoreVerifiedStudentSession() {
 }
 
 $("studentLoginForm").addEventListener("submit",async e=>{
- e.preventDefault();const btn=$("studentLoginButton");btn.disabled=true;
+ e.preventDefault();const btn=$("studentLoginButton");btn.disabled=true;btn.textContent="Signing in…";message("studentLoginMessage","Signing in securely…","muted");
  try{
   const {data:{session}}=await db.auth.getSession();
   if(session){
@@ -863,8 +871,8 @@ $("studentLoginForm").addEventListener("submit",async e=>{
   if(!row?.student_code){await db.auth.signOut();throw Error("Student account is not linked to a valid CHELENQO registration.");}
   row.stream=profile.stream||"General";
   showVerifiedStudent(row,profile.must_change_password?"First sign-in: enter the temporary password and set a personal password to continue.":"Student sign-in successful.",profile.must_change_password);
- }catch(err){message("studentLoginMessage",err.message||"Student sign-in failed.");}
- finally{btn.disabled=false;}
+ }catch(err){message("studentLoginMessage",friendlyAuthError(err,"student"));}
+ finally{btn.disabled=false;btn.textContent="Student sign in";}
 });
 
 $("studentPasswordForm").addEventListener("submit",async e=>{
@@ -1048,6 +1056,8 @@ $("studentLogoutButton").addEventListener("click",async()=>{
 $("loginForm").addEventListener("submit",async e=>{
  e.preventDefault();
  $("loginButton").disabled=true;
+  $("loginButton").textContent="Signing in…";
+  message("loginMessage","Checking your CHELENQO staff account…","muted");
 
  try{
   // Keep the administrator/teacher form visible throughout authentication.
@@ -1095,9 +1105,10 @@ $("loginForm").addEventListener("submit",async e=>{
 
  }catch(err){
   showPanel("loginPanel");
-  message("loginMessage",err.message||"Staff sign-in failed.");
+  message("loginMessage",friendlyAuthError(err,"staff"));
  }finally{
   $("loginButton").disabled=false;
+   $("loginButton").textContent="Sign in";
  }
 });
 async function loadSubjects(){
