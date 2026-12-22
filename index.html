@@ -290,6 +290,24 @@ window.addEventListener("error",function(e){
   <p class="notice">Administrator preview only. This does not start a student attempt, does not submit answers, and does not create a result.</p>
   <div id="examPreviewQuestions"></div>
 </div>
+<section id="teacherResultsSection" class="item hidden">
+<h3>My Assigned Subject Results</h3>
+<p class="muted">View submitted and graded student results only for subjects assigned to your teacher account. Select filters, then download Excel or print/save as PDF.</p>
+<div class="grid">
+ <div><label for="teacherResultGrade">Grade</label><select id="teacherResultGrade"><option value="">All assigned grades</option></select></div>
+ <div><label for="teacherResultSubject">Assigned subject</label><select id="teacherResultSubject"><option value="">All my assigned subjects</option></select></div>
+ <div><label for="teacherResultSection">Section</label><input id="teacherResultSection" maxlength="20" placeholder="A, B, C..."></div>
+ <div><label for="teacherResultStream">Stream</label><select id="teacherResultStream"><option value="">All streams</option><option value="General">General</option><option value="Natural Science">Natural Science</option><option value="Social Science">Social Science</option></select></div>
+ <div><label for="teacherResultSemester">Semester</label><select id="teacherResultSemester"><option value="">All semesters</option><option value="Semester I">Semester I</option><option value="Semester II">Semester II</option></select></div>
+ <div><label for="teacherResultYear">Academic year</label><input id="teacherResultYear" maxlength="20" placeholder="e.g. 2018 E.C."></div>
+</div>
+<button id="loadTeacherResultsButton" type="button" class="primary">Load My Results</button>
+<button id="downloadTeacherResultsButton" type="button" class="secondary">Download Excel (.xlsx)</button>
+<button id="printTeacherResultsButton" type="button" class="secondary">Print / Save PDF</button>
+<p id="teacherResultsMessage" role="status" class="muted"></p>
+<div id="teacherResultsSummary" class="info"></div>
+<div id="teacherResultsList"></div>
+</section>
 </section>
 
 <section id="resultsPanel" class="card hidden">
@@ -702,6 +720,7 @@ function setAdmin(ok,id=null,role=null){
  $("signOutTab").classList.toggle("hidden",!ok);
  $("loginTab").classList.toggle("hidden",ok);
  $("adminOnlyTools").classList.toggle("hidden",!ok||role!=="admin");
+ $("teacherResultsSection").classList.toggle("hidden",!ok||role!=="teacher");
  $("adminStatus").textContent=!ok?"":role==="admin"?"Verified CHELENQO administrator":"Verified CHELENQO teacher — assigned subjects only";
  if(!ok&&(! $("teacherPanel").classList.contains("hidden")||!$("resultsPanel").classList.contains("hidden")))showPanel("studentPanel");
 }
@@ -1826,6 +1845,67 @@ async function getFilteredResultRows(){
 }
 async function renderResults(){
  const box=$("resultsList");box.textContent="Loading…";$("resultsSummary").textContent="";try{const rows=await getFilteredResultRows();if(!rows.length){box.textContent="No submitted or graded results match the selected filters.";return;}const {roster,subjects}=buildResultRoster(rows);const avg=roster.length?roster.reduce((a,b)=>a+b.overall,0)/roster.length:0;$("resultsSummary").textContent="Students: "+roster.length+" | Subjects: "+subjects.length+" | Overall class average: "+avg.toFixed(2)+"% | Highest: "+(roster.length?roster[0].overall.toFixed(2):"0")+"% | Lowest: "+(roster.length?roster[roster.length-1].overall.toFixed(2):"0")+"%";box.innerHTML="";const table=document.createElement("table");table.style.width="100%";table.style.borderCollapse="collapse";table.style.marginTop="14px";const headers=["Rank","Student ID","Student Name","Age","Sex","Grade","Stream","Section"];subjects.forEach(s=>headers.push(s+" — Sem I Avg",s+" — Sem II Avg",s+" — Annual Avg"));headers.push("Overall Avg","Status");const thead=document.createElement("thead"),trh=document.createElement("tr");headers.forEach(h=>{const th=document.createElement("th");th.textContent=h;th.style.padding="8px";th.style.borderBottom="2px solid #cbd5e1";th.style.textAlign="left";trh.append(th);});thead.append(trh);table.append(thead);const tbody=document.createElement("tbody");roster.forEach(r=>{const vals=[r.rank,r.student_code||"—",r.full_name||"—",r.age??"—",r.sex||"—",r.grade_level,r.stream,r.section||"—"];subjects.forEach(s=>{const x=r.subjectResults[s]||{};vals.push(x.semesterI==null?"—":x.semesterI.toFixed(2)+"%");vals.push(x.semesterII==null?"—":x.semesterII.toFixed(2)+"%");vals.push(x.annual==null?"—":x.annual.toFixed(2)+"%");});vals.push(r.overall.toFixed(2)+"%",r.status);const tr=document.createElement("tr");vals.forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.padding="8px";td.style.borderBottom="1px solid #e2e8f0";tr.append(td);});tbody.append(tr);});table.append(tbody);box.append(table);}catch(err){box.textContent="";message("resultsMessage",err.message||"Could not generate result roster.");}}
+
+let teacherResultRows=[];
+function loadTeacherResultFilters(){
+ const grade=$("teacherResultGrade"),subject=$("teacherResultSubject");
+ grade.innerHTML='<option value="">All assigned grades</option>';
+ subject.innerHTML='<option value="">All my assigned subjects</option>';
+ [...new Set(currentSubjects.map(s=>String(s.grade_level)))].sort().forEach(g=>{const o=document.createElement("option");o.value=g;o.textContent="Grade "+g;grade.append(o);});
+ currentSubjects.forEach(s=>{const o=document.createElement("option");o.value=s.id;o.textContent="Grade "+s.grade_level+" — "+s.subject_name;subject.append(o);});
+}
+async function fetchTeacherResults(){
+ if(!await refreshAdmin()||currentRole!=="teacher")throw Error("Teacher sign-in is required.");
+ const grade=$("teacherResultGrade").value,section=$("teacherResultSection").value.trim(),stream=$("teacherResultStream").value||null,subject=$("teacherResultSubject").value||null;
+ const {data,error}=await db.rpc("teacher_get_assigned_subject_results",{p_grade_level:grade?Number(grade):null,p_section:section||null,p_stream:stream,p_subject_id:subject,p_exam_id:null});
+ if(error)throw error;
+ let rows=data||[];
+ const semester=$("teacherResultSemester").value,year=$("teacherResultYear").value.trim().toLowerCase();
+ if(semester)rows=rows.filter(r=>r.semester===semester);
+ if(year)rows=rows.filter(r=>String(r.academic_year||"").trim().toLowerCase()===year);
+ return rows;
+}
+function renderTeacherResultsTable(rows){
+ const box=$("teacherResultsList");box.innerHTML="";
+ if(!rows.length){box.textContent="No submitted or graded results match these filters.";return;}
+ const headers=["Student ID","Student Name","Grade","Stream","Section","Subject","Examination","Semester","Academic Year","Score","Total Marks","Percentage","Status","Submitted"];
+ const table=document.createElement("table");table.style.width="100%";table.style.borderCollapse="collapse";table.style.marginTop="12px";
+ const thead=document.createElement("thead"),hr=document.createElement("tr");
+ headers.forEach(h=>{const th=document.createElement("th");th.textContent=h;th.style.padding="7px";th.style.borderBottom="2px solid #cbd5e1";th.style.textAlign="left";hr.append(th);});thead.append(hr);table.append(thead);
+ const tbody=document.createElement("tbody");
+ rows.forEach(r=>{const values=[r.student_code||"—",r.student_name||"—",r.grade_level,r.stream||"—",r.section||"—",r.subject_name||"—",r.exam_title||"—",r.semester||"—",r.academic_year||"—",r.score??"—",r.total_marks??"—",r.percentage==null?"—":Number(r.percentage).toFixed(2)+"%",r.status||"—",r.submitted_at?new Date(r.submitted_at).toLocaleString():"—"];const tr=document.createElement("tr");values.forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.padding="7px";td.style.borderBottom="1px solid #e2e8f0";tr.append(td);});tbody.append(tr);});
+ table.append(tbody);box.append(table);
+}
+async function renderTeacherResults(){
+ const box=$("teacherResultsList");box.textContent="Loading assigned-subject results…";$("teacherResultsSummary").textContent="";
+ try{
+  const rows=await fetchTeacherResults();teacherResultRows=rows;renderTeacherResultsTable(rows);
+  $("teacherResultsSummary").textContent="Result records: "+rows.length+" | Subjects: "+new Set(rows.map(r=>r.subject_name).filter(Boolean)).size;
+  message("teacherResultsMessage",rows.length?"Results loaded.":"No matching results found.",rows.length?"success":"muted");
+ }catch(err){teacherResultRows=[];box.textContent="";message("teacherResultsMessage",err.message||"Could not load teacher results.");}
+}
+$("loadTeacherResultsButton").addEventListener("click",renderTeacherResults);
+$("downloadTeacherResultsButton").addEventListener("click",()=>{
+ try{
+  if(!window.XLSX)throw Error("Excel export library did not load.");
+  if(!teacherResultRows.length)throw Error("Load results before exporting.");
+  const rows=teacherResultRows.map(r=>({"Student ID":r.student_code||"","Student Name":r.student_name||"","Grade":r.grade_level,"Stream":r.stream||"","Section":r.section||"","Subject":r.subject_name||"","Examination":r.exam_title||"","Semester":r.semester||"","Academic Year":r.academic_year||"","Score":r.score,"Total Marks":r.total_marks,"Percentage":r.percentage,"Status":r.status,"Submitted":r.submitted_at||""}));
+  const ws=XLSX.utils.json_to_sheet(rows),wb=XLSX.utils.book_new();ws["!cols"]=[{wch:16},{wch:25},{wch:8},{wch:20},{wch:12},{wch:20},{wch:28},{wch:16},{wch:16},{wch:10},{wch:12},{wch:12},{wch:14},{wch:24}];XLSX.utils.book_append_sheet(wb,ws,"My Subject Results");XLSX.writeFile(wb,"CHELENQO-Teacher-Subject-Results.xlsx");
+  message("teacherResultsMessage","Excel report downloaded.","success");
+ }catch(err){message("teacherResultsMessage",err.message||"Could not export results.");}
+});
+$("printTeacherResultsButton").addEventListener("click",()=>{
+ try{
+  if(!teacherResultRows.length)throw Error("Load results before printing.");
+  const esc=v=>String(v??"").replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
+  const headers=["Student ID","Student Name","Grade","Stream","Section","Subject","Examination","Semester","Academic Year","Score","Total","Percentage","Status"];
+  const body=teacherResultRows.map(r=>"<tr>"+[r.student_code,r.student_name,r.grade_level,r.stream,r.section,r.subject_name,r.exam_title,r.semester,r.academic_year,r.score,r.total_marks,r.percentage==null?"":Number(r.percentage).toFixed(2)+"%",r.status].map(v=>"<td>"+esc(v??"—")+"</td>").join("")+"</tr>").join("");
+  const w=window.open("","_blank");if(!w)throw Error("Allow pop-ups to print the report.");
+  w.document.write("<!doctype html><html><head><title>CHELENQO Teacher Results</title><style>body{font-family:Arial;padding:18px}h1,h2{text-align:center}table{width:100%;border-collapse:collapse;font-size:9px}th,td{border:1px solid #999;padding:4px;text-align:left}th{background:#eee}@media print{button{display:none}}</style></head><body><h1>CHELENQO SECONDARY SCHOOL</h1><h2>Assigned Subject Results</h2><p>Teacher result report — generated "+esc(new Date().toLocaleString())+"</p><table><thead><tr>"+headers.map(h=>"<th>"+h+"</th>").join("")+"</tr></thead><tbody>"+body+"</tbody></table><script>window.onload=()=>window.print();<\/script></body></html>");
+  w.document.close();
+ }catch(err){message("teacherResultsMessage",err.message||"Could not print results.");}
+});
+
 $("closeTranscriptButton").addEventListener("click",()=>{ $("transcriptPanel").classList.add("hidden"); $("transcriptPreview").textContent=""; $("transcriptMessage").textContent=""; });
 $("printTranscriptButton").addEventListener("click",()=>{
  const source=$("transcriptDocument");
