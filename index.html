@@ -1908,8 +1908,8 @@ async function renderTeacherResults(){
   $("downloadTeacherResultsButton").disabled=!rows.length;$("printTeacherResultsButton").disabled=!rows.length;
   message("teacherResultsMessage",rows.length?"Results loaded.":"No matching results found.",rows.length?"success":"muted");
  }catch(err){
-  if(teacherResultsRequest===latestTeacherResultsRender&&currentRole==="teacher"&&currentUser?.id===requestingUserId){teacherResultRows=[];teacherResultOwnerId=null;box.textContent="";$("teacherResultsSummary").textContent="";}
-  message("teacherResultsMessage",err.message||"Could not load teacher results.");
+  const isCurrentRequest=teacherResultsRequest===latestTeacherResultsRender||teacherResultsRequest===latestTeacherResultsRender+1;
+  if(isCurrentRequest&&currentRole==="teacher"&&currentUser?.id===requestingUserId){teacherResultRows=[];teacherResultOwnerId=null;box.textContent="";$("teacherResultsSummary").textContent="";message("teacherResultsMessage",err.message||"Could not load teacher results.");}
  }
 }
 $("loadTeacherResultsButton").addEventListener("click",renderTeacherResults);
