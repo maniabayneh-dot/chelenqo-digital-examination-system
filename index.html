@@ -302,8 +302,8 @@ window.addEventListener("error",function(e){
  <div><label for="teacherResultYear">Academic year</label><input id="teacherResultYear" maxlength="20" placeholder="e.g. 2018 E.C."></div>
 </div>
 <button id="loadTeacherResultsButton" type="button" class="primary">Load My Results</button>
-<button id="downloadTeacherResultsButton" type="button" class="secondary">Download Excel (.xlsx)</button>
-<button id="printTeacherResultsButton" type="button" class="secondary">Print / Save PDF</button>
+<button id="downloadTeacherResultsButton" type="button" class="secondary" disabled>Download Excel (.xlsx)</button>
+<button id="printTeacherResultsButton" type="button" class="secondary" disabled>Print / Save PDF</button>
 <p id="teacherResultsMessage" role="status" class="muted"></p>
 <div id="teacherResultsSummary" class="info"></div>
 <div id="teacherResultsList"></div>
@@ -1880,7 +1880,7 @@ async function fetchTeacherResults(){
  const semester=$("teacherResultSemester").value,year=$("teacherResultYear").value.trim().toLowerCase();
  if(semester)rows=rows.filter(r=>r.semester===semester);
  if(year)rows=rows.filter(r=>String(r.academic_year||"").trim().toLowerCase()===year);
- return rows;
+ return {rows,requestId,requestingUserId};
 }
 function renderTeacherResultsTable(rows){
  const box=$("teacherResultsList");box.innerHTML="";
@@ -1896,16 +1896,19 @@ function renderTeacherResultsTable(rows){
 async function renderTeacherResults(){
  const box=$("teacherResultsList");box.textContent="Loading assigned-subject results…";$("teacherResultsSummary").textContent="";
  const requestingUserId=currentUser?.id;
+ const latestTeacherResultsRender=++teacherResultsRequest;
  $("downloadTeacherResultsButton").disabled=true;$("printTeacherResultsButton").disabled=true;
  try{
-  const rows=await fetchTeacherResults();
-  if(currentRole!=="teacher"||currentUser?.id!==requestingUserId)throw Error("The signed-in teacher changed. Please sign in again.");
-  teacherResultRows=rows;teacherResultOwnerId=requestingUserId;renderTeacherResultsTable(rows);
+  const result=await fetchTeacherResults();
+  if(result.requestId!==teacherResultsRequest)return;
+  const rows=result.rows;
+  if(currentRole!=="teacher"||currentUser?.id!==result.requestingUserId)throw Error("The signed-in teacher changed. Please sign in again.");
+  teacherResultRows=rows;teacherResultOwnerId=result.requestingUserId;renderTeacherResultsTable(rows);
   $("teacherResultsSummary").textContent="Result records: "+rows.length+" | Subjects: "+new Set(rows.map(r=>r.subject_name).filter(Boolean)).size;
   $("downloadTeacherResultsButton").disabled=!rows.length;$("printTeacherResultsButton").disabled=!rows.length;
   message("teacherResultsMessage",rows.length?"Results loaded.":"No matching results found.",rows.length?"success":"muted");
  }catch(err){
-  if(currentRole==="teacher"&&currentUser?.id===requestingUserId){teacherResultRows=[];teacherResultOwnerId=null;box.textContent="";$("teacherResultsSummary").textContent="";}
+  if(teacherResultsRequest===latestTeacherResultsRender&&currentRole==="teacher"&&currentUser?.id===requestingUserId){teacherResultRows=[];teacherResultOwnerId=null;box.textContent="";$("teacherResultsSummary").textContent="";}
   message("teacherResultsMessage",err.message||"Could not load teacher results.");
  }
 }
