@@ -1136,6 +1136,7 @@ async function loadSubjects(){
  if(currentSubjects.length&&new Set(currentSubjects.map(s=>s.grade_level)).size===1){grade.value=String(currentSubjects[0].grade_level);}
  fillSubjectOptions();
  if(currentRole==="teacher"&&!currentSubjects.length)message("teacherMessage","No subjects have been assigned to this teacher yet.");
+ if(currentRole==="teacher")loadTeacherResultFilters();
 }
 function fillSubjectOptions(){
  const grade=$("examGrade").value;const sel=$("examSubject");sel.innerHTML='<option value="">Select subject</option>';
