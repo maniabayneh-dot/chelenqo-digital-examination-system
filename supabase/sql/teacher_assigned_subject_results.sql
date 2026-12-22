@@ -75,6 +75,7 @@ BEGIN
   LEFT JOIN public.subjects s ON s.id = e.subject_id
   WHERE p.school_id = 'CHELENQO'
     AND p.role = 'student'
+    AND e.grade_level = p.grade_level
     AND ea.status IN ('submitted','graded')
     AND (p_grade_level IS NULL OR p.grade_level = p_grade_level)
     AND (p_section IS NULL OR p.section = p_section)
