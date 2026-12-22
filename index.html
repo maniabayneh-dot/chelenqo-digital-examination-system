@@ -623,6 +623,7 @@ $("studentTab").addEventListener("click",async()=>{
   authenticatedAdmin=false;
   currentRole=null;
   currentSubjects=[];
+  clearTeacherResultCache();
   student=null;
   studentMustChangePassword=false;
   studentCurrentPassword="";
@@ -699,11 +700,21 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{
 const panels=["studentPanel","examPanel","resultPanel","loginPanel","resetPanel","newPasswordPanel","teacherPanel","resultsPanel"];
 let student=null, currentUser=null, activeExam=null, questions=[], answers={}, currentQuestion=0, attemptId=null;
 let timerHandle=null, autoSubmitRetryHandle=null, answerSaveHandle=null, submitInFlight=false, answersDirty=false, secondsLeft=0, examDeadlineMs=0, autoSubmitStarted=false, authenticatedAdmin=false, currentRole=null, currentSubjects=[];
+let teacherResultRows=[], teacherResultOwnerId=null, teacherResultsRequest=0;
 let studentMustChangePassword=false, generatedStudentAccounts=[];
 let studentCurrentPassword="";
 
 function showPanel(id){panels.forEach(p=>$(p).classList.toggle("hidden",p!==id));}
 function message(id,text,kind="error"){$(id).textContent=text;$(id).className=kind;}
+function clearTeacherResultCache(){
+ teacherResultsRequest++;
+ teacherResultRows=[];teacherResultOwnerId=null;
+ $("teacherResultsList").textContent="";$("teacherResultsSummary").textContent="";
+ $("downloadTeacherResultsButton").disabled=true;$("printTeacherResultsButton").disabled=true;
+ $("teacherResultGrade").value="";$("teacherResultSubject").value="";$("teacherResultSection").value="";
+ $("teacherResultStream").value="";$("teacherResultSemester").value="";$("teacherResultYear").value="";
+ message("teacherResultsMessage","Sign in as a teacher and load results to enable export.","muted");
+}
 function escapeCsv(v){return '"'+String(v??"").replace(/"/g,'""')+'"';}
 
 async function refreshAdmin(){
@@ -714,6 +725,8 @@ async function refreshAdmin(){
  setAdmin(!!ok,session.user.id,ok?p.role:null);return !!ok;
 }
 function setAdmin(ok,id=null,role=null){
+ const nextUserId=ok&&id?id:null;
+ if(!ok||currentUser?.id!==nextUserId||currentRole!==role)clearTeacherResultCache();
  authenticatedAdmin=ok;currentRole=ok?role:null;currentUser=ok&&id?{id}:null;
  $("teacherTab").classList.toggle("hidden",!ok);
  $("resultsTab").classList.toggle("hidden",!ok||role!=="admin");
@@ -1847,7 +1860,6 @@ async function getFilteredResultRows(){
 async function renderResults(){
  const box=$("resultsList");box.textContent="Loading…";$("resultsSummary").textContent="";try{const rows=await getFilteredResultRows();if(!rows.length){box.textContent="No submitted or graded results match the selected filters.";return;}const {roster,subjects}=buildResultRoster(rows);const avg=roster.length?roster.reduce((a,b)=>a+b.overall,0)/roster.length:0;$("resultsSummary").textContent="Students: "+roster.length+" | Subjects: "+subjects.length+" | Overall class average: "+avg.toFixed(2)+"% | Highest: "+(roster.length?roster[0].overall.toFixed(2):"0")+"% | Lowest: "+(roster.length?roster[roster.length-1].overall.toFixed(2):"0")+"%";box.innerHTML="";const table=document.createElement("table");table.style.width="100%";table.style.borderCollapse="collapse";table.style.marginTop="14px";const headers=["Rank","Student ID","Student Name","Age","Sex","Grade","Stream","Section"];subjects.forEach(s=>headers.push(s+" — Sem I Avg",s+" — Sem II Avg",s+" — Annual Avg"));headers.push("Overall Avg","Status");const thead=document.createElement("thead"),trh=document.createElement("tr");headers.forEach(h=>{const th=document.createElement("th");th.textContent=h;th.style.padding="8px";th.style.borderBottom="2px solid #cbd5e1";th.style.textAlign="left";trh.append(th);});thead.append(trh);table.append(thead);const tbody=document.createElement("tbody");roster.forEach(r=>{const vals=[r.rank,r.student_code||"—",r.full_name||"—",r.age??"—",r.sex||"—",r.grade_level,r.stream,r.section||"—"];subjects.forEach(s=>{const x=r.subjectResults[s]||{};vals.push(x.semesterI==null?"—":x.semesterI.toFixed(2)+"%");vals.push(x.semesterII==null?"—":x.semesterII.toFixed(2)+"%");vals.push(x.annual==null?"—":x.annual.toFixed(2)+"%");});vals.push(r.overall.toFixed(2)+"%",r.status);const tr=document.createElement("tr");vals.forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.padding="8px";td.style.borderBottom="1px solid #e2e8f0";tr.append(td);});tbody.append(tr);});table.append(tbody);box.append(table);}catch(err){box.textContent="";message("resultsMessage",err.message||"Could not generate result roster.");}}
 
-let teacherResultRows=[];
 function loadTeacherResultFilters(){
  const grade=$("teacherResultGrade"),subject=$("teacherResultSubject");
  grade.innerHTML='<option value="">All assigned grades</option>';
@@ -1857,9 +1869,13 @@ function loadTeacherResultFilters(){
 }
 async function fetchTeacherResults(){
  if(!await refreshAdmin()||currentRole!=="teacher")throw Error("Teacher sign-in is required.");
+ const requestingUserId=currentUser?.id;
+ if(!requestingUserId)throw Error("Teacher session could not be verified.");
+ const requestId=++teacherResultsRequest;
  const grade=$("teacherResultGrade").value,section=$("teacherResultSection").value.trim(),stream=$("teacherResultStream").value||null,subject=$("teacherResultSubject").value||null;
  const {data,error}=await db.rpc("teacher_get_assigned_subject_results",{p_grade_level:grade?Number(grade):null,p_section:section||null,p_stream:stream,p_subject_id:subject,p_exam_id:null});
  if(error)throw error;
+ if(requestId!==teacherResultsRequest||currentRole!=="teacher"||currentUser?.id!==requestingUserId)throw Error("The signed-in teacher changed. Please load results again.");
  let rows=data||[];
  const semester=$("teacherResultSemester").value,year=$("teacherResultYear").value.trim().toLowerCase();
  if(semester)rows=rows.filter(r=>r.semester===semester);
@@ -1879,17 +1895,25 @@ function renderTeacherResultsTable(rows){
 }
 async function renderTeacherResults(){
  const box=$("teacherResultsList");box.textContent="Loading assigned-subject results…";$("teacherResultsSummary").textContent="";
+ const requestingUserId=currentUser?.id;
+ $("downloadTeacherResultsButton").disabled=true;$("printTeacherResultsButton").disabled=true;
  try{
-  const rows=await fetchTeacherResults();teacherResultRows=rows;renderTeacherResultsTable(rows);
+  const rows=await fetchTeacherResults();
+  if(currentRole!=="teacher"||currentUser?.id!==requestingUserId)throw Error("The signed-in teacher changed. Please sign in again.");
+  teacherResultRows=rows;teacherResultOwnerId=requestingUserId;renderTeacherResultsTable(rows);
   $("teacherResultsSummary").textContent="Result records: "+rows.length+" | Subjects: "+new Set(rows.map(r=>r.subject_name).filter(Boolean)).size;
+  $("downloadTeacherResultsButton").disabled=!rows.length;$("printTeacherResultsButton").disabled=!rows.length;
   message("teacherResultsMessage",rows.length?"Results loaded.":"No matching results found.",rows.length?"success":"muted");
- }catch(err){teacherResultRows=[];box.textContent="";message("teacherResultsMessage",err.message||"Could not load teacher results.");}
+ }catch(err){
+  if(currentRole==="teacher"&&currentUser?.id===requestingUserId){teacherResultRows=[];teacherResultOwnerId=null;box.textContent="";$("teacherResultsSummary").textContent="";}
+  message("teacherResultsMessage",err.message||"Could not load teacher results.");
+ }
 }
 $("loadTeacherResultsButton").addEventListener("click",renderTeacherResults);
 $("downloadTeacherResultsButton").addEventListener("click",()=>{
  try{
   if(!window.XLSX)throw Error("Excel export library did not load.");
-  if(!teacherResultRows.length)throw Error("Load results before exporting.");
+  if(currentRole!=="teacher"||!currentUser?.id||teacherResultOwnerId!==currentUser.id||!teacherResultRows.length)throw Error("Load your own results before exporting.");
   const rows=teacherResultRows.map(r=>({"Student ID":r.student_code||"","Student Name":r.student_name||"","Grade":r.grade_level,"Stream":r.stream||"","Section":r.section||"","Subject":r.subject_name||"","Examination":r.exam_title||"","Semester":r.semester||"","Academic Year":r.academic_year||"","Score":r.score,"Total Marks":r.total_marks,"Percentage":r.percentage,"Status":r.status,"Submitted":r.submitted_at||""}));
   const ws=XLSX.utils.json_to_sheet(rows),wb=XLSX.utils.book_new();ws["!cols"]=[{wch:16},{wch:25},{wch:8},{wch:20},{wch:12},{wch:20},{wch:28},{wch:16},{wch:16},{wch:10},{wch:12},{wch:12},{wch:14},{wch:24}];XLSX.utils.book_append_sheet(wb,ws,"My Subject Results");XLSX.writeFile(wb,"CHELENQO-Teacher-Subject-Results.xlsx");
   message("teacherResultsMessage","Excel report downloaded.","success");
@@ -1897,7 +1921,7 @@ $("downloadTeacherResultsButton").addEventListener("click",()=>{
 });
 $("printTeacherResultsButton").addEventListener("click",()=>{
  try{
-  if(!teacherResultRows.length)throw Error("Load results before printing.");
+  if(currentRole!=="teacher"||!currentUser?.id||teacherResultOwnerId!==currentUser.id||!teacherResultRows.length)throw Error("Load your own results before printing.");
   const esc=v=>String(v??"").replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
   const headers=["Student ID","Student Name","Grade","Stream","Section","Subject","Examination","Semester","Academic Year","Score","Total","Percentage","Status"];
   const body=teacherResultRows.map(r=>"<tr>"+[r.student_code,r.student_name,r.grade_level,r.stream,r.section,r.subject_name,r.exam_title,r.semester,r.academic_year,r.score,r.total_marks,r.percentage==null?"":Number(r.percentage).toFixed(2)+"%",r.status].map(v=>"<td>"+esc(v??"—")+"</td>").join("")+"</tr>").join("");
