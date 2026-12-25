@@ -84,10 +84,10 @@ window.addEventListener("error",function(e){
 <form id="studentPasswordForm">
 <label for="currentStudentPassword">Temporary password</label>
 <input id="currentStudentPassword" type="password" required autocomplete="current-password" placeholder="Enter your temporary password">
-<label for="newStudentPassword">New password (at least 10 characters)</label>
-<input id="newStudentPassword" type="password" minlength="10" required autocomplete="new-password" placeholder="Choose your personal password">
+<label for="newStudentPassword">New password (at least 8 characters)</label>
+<input id="newStudentPassword" type="password" minlength="8" required autocomplete="new-password" placeholder="Choose your personal password">
 <label for="confirmStudentPassword">Confirm new password</label>
-<input id="confirmStudentPassword" type="password" minlength="10" required autocomplete="new-password" placeholder="Enter your new password again">
+<input id="confirmStudentPassword" type="password" minlength="8" required autocomplete="new-password" placeholder="Enter your new password again">
 <button class="primary" type="submit">Save my password</button>
 <p id="studentPasswordMessage" role="alert"></p>
 </form>
@@ -876,7 +876,7 @@ $("studentPasswordForm").addEventListener("submit",async e=>{
 
  try{
   if(!currentPassword)throw Error("Enter the temporary password provided by CHELENQO.");
-  if(password.length<10)throw Error("Choose a password with at least 10 characters.");
+  if(password.length<8)throw Error("Choose a password with at least 8 characters.");
   if(password!==confirmation)throw Error("The two new passwords do not match.");
   if(!student?.student_code)throw Error("Student account information is missing. Sign in again.");
 
