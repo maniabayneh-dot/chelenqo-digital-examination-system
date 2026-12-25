@@ -1,0 +1,61 @@
+/* CHELENQO staging dashboard refresh — presentation only.
+   Keep this file limited to dashboard styling; authentication and exam logic stay in index-staging.html. */
+:root{
+  --cq-navy:#123c69;
+  --cq-blue:#1769aa;
+  --cq-blue-soft:#eaf2fb;
+  --cq-ink:#172b4d;
+  --cq-muted:#64748b;
+  --cq-line:#dbe4ef;
+  --cq-surface:#ffffff;
+  --cq-bg:#f3f6fb;
+  --cq-gold:#d6a84f;
+}
+body{background:var(--cq-bg);color:var(--cq-ink)}
+body>header{background:linear-gradient(120deg,#102f52 0%,#174c7d 65%,#1b5d91 100%);border-bottom:4px solid var(--cq-gold);padding:26px 14px}
+body>header h1{letter-spacing:.035em;font-weight:800}
+body>header p{opacity:.92}
+body>nav{position:sticky;top:0;z-index:30;justify-content:flex-start;gap:8px;padding:10px max(14px,calc((100% - 1180px)/2));background:#fff;border-bottom:1px solid var(--cq-line);box-shadow:0 4px 16px #123c6910}
+body>nav button{min-width:0;flex:0 1 auto;border-radius:9px;padding:11px 16px;font-weight:700}
+body>nav button:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #d6a84f88;outline-offset:2px}
+.container{max-width:1180px;margin:26px auto;padding:0 18px}
+#teacherPanel,#resultsPanel{border:1px solid var(--cq-line);border-radius:18px;padding:clamp(16px,2.6vw,30px);box-shadow:0 12px 34px #163b6310}
+#teacherPanel>h2,#resultsPanel>h2{font-size:clamp(23px,3vw,30px);line-height:1.2;color:var(--cq-navy);margin:0 0 8px}
+#adminStatus{border-radius:10px;padding:12px 15px;font-weight:700;margin:14px 0 22px}
+#teacherPanel h3,#resultsPanel h3{color:var(--cq-navy);font-size:18px;margin:22px 0 8px}
+#teacherPanel>hr{border:0;border-top:1px solid var(--cq-line);margin:24px 0}
+#adminOnlyTools,#teacherResultsSection,#teacherAssignmentSection,#resultsPanel .grid{min-width:0}
+#teacherPanel .item,#teacherResultsSection{background:#fbfdff;border:1px solid var(--cq-line);border-radius:13px;padding:16px;margin:14px 0}
+#teacherPanel .notice,#teacherPanel .success,#resultsPanel .notice{border-radius:10px}
+#teacherPanel .grid,#resultsPanel .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:14px}
+#teacherPanel input,#teacherPanel select,#teacherPanel textarea,#resultsPanel input,#resultsPanel select{border-color:#cbd7e5;border-radius:9px;background:#fff}
+#teacherPanel textarea{min-height:150px}
+#teacherPanel button,#resultsPanel button{border-radius:9px;font-weight:700;min-height:42px}
+#teacherPanel button.primary,#resultsPanel button.primary{background:var(--cq-navy)}
+#teacherPanel button.secondary,#resultsPanel button.secondary{background:#e8eef6;color:#203d60;border:1px solid #d3deeb}
+#teacherPanel button.danger{background:#a83232}
+#examStatusSummary,#teacherResultsSummary,#resultsSummary{display:flex;gap:10px;flex-wrap:wrap;background:var(--cq-blue-soft);border:1px solid #d7e5f5;border-radius:11px;padding:13px 15px;margin:12px 0;color:#183e67}
+#examList .item,#studentManagementList .item,#teacherAssignmentsList .item{background:#fff;border:1px solid var(--cq-line);border-radius:11px;padding:14px;margin:10px 0;box-shadow:0 2px 8px #123c6908}
+#examList button{margin-top:8px}
+#teacherResultsSection{margin-top:26px}
+#teacherResultsSection h3{margin-top:2px}
+#teacherResultsList,#resultsList,#studentManagementList,#teacherAssignmentsList{max-width:100%;overflow-x:auto}
+#teacherResultsList table,#resultsList table,#studentManagementList table{min-width:760px;background:#fff}
+#teacherResultsList th,#resultsList th,#studentManagementList th{background:#edf3f9;color:#173b62;position:sticky;top:0}
+#teacherResultsList td,#teacherResultsList th,#resultsList td,#resultsList th{padding:10px 9px!important;vertical-align:top}
+#resultsPanel .info{margin:14px 0}
+#resultsPanel .grid{margin-top:20px}
+footer{margin-top:28px;background:#fff;border-top:1px solid var(--cq-line);padding:22px 14px}
+@media(max-width:700px){
+  body>nav{position:static;justify-content:stretch;padding:10px;gap:7px}
+  body>nav button{flex:1 1 calc(50% - 7px);font-size:14px;padding:10px 8px}
+  .container{margin:16px auto;padding:0 10px}
+  #teacherPanel,#resultsPanel{padding:15px;border-radius:13px}
+  #teacherPanel button,#resultsPanel button{width:100%;margin:4px 0}
+  #examStatusSummary,#teacherResultsSummary,#resultsSummary{display:block;line-height:1.7}
+  #teacherResultsList table,#resultsList table,#studentManagementList table{font-size:13px}
+}
+@media(prefers-reduced-motion:no-preference){
+  #teacherPanel,#resultsPanel{animation:cq-enter .22s ease-out}
+  @keyframes cq-enter{from{opacity:.7;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+}
