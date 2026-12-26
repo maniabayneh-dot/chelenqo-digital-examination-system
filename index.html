@@ -28,7 +28,33 @@ textarea{min-height:190px;font-family:monospace;font-size:14px}.grid{display:gri
 .option input{display:inline-block;width:auto;margin:0 10px 0 0}#timer{font-size:20px;color:var(--red)}
 .question{font-size:19px;font-weight:bold;margin:20px 0}footer{text-align:center;padding:20px;color:#64748b}
 @media(max-width:520px){.card{padding:15px}button{padding:11px 12px}}
-.review-grid{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}.review-grid button{min-width:44px;margin:0}.review-grid button.answered{background:#15803d}.review-grid button.unanswered{background:#b91c1c}#reviewPanel h3{margin-bottom:6px}#reviewPanel p{line-height:1.5}</style>
+.review-grid{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}.review-grid button{min-width:44px;margin:0}.review-grid button.answered{background:#15803d}.review-grid button.unanswered{background:#b91c1c}#reviewPanel h3{margin-bottom:6px}#reviewPanel p{line-height:1.5}
+/* CHELENQO professional visual refresh — presentation only; application logic unchanged */
+:root{--navy:#102b4e;--blue:#1769aa;--green:#16834a;--bg:#f4f7fb;--ink:#172b45;--surface:#fff;--line:#dce5ef;--muted:#64748b}
+body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:linear-gradient(180deg,#eaf1f8 0,#f5f8fc 280px,#f5f8fc 100%);color:var(--ink);line-height:1.55}
+header{position:relative;overflow:hidden;text-align:left;padding:30px max(20px,calc((100% - 1120px)/2));background:linear-gradient(115deg,#102b4e 0%,#174c7b 58%,#1769aa 100%);box-shadow:0 8px 26px #102b4e24}
+header:after{content:"";position:absolute;width:340px;height:340px;border:1px solid #ffffff22;border-radius:50%;right:5%;top:-220px;box-shadow:0 0 0 35px #ffffff08,0 0 0 75px #ffffff06;pointer-events:none}
+header h1{font-size:clamp(23px,4vw,34px);font-weight:800;letter-spacing:.035em;margin:0 0 5px}
+header p{color:#e4effa;margin:4px 0;font-size:14px}
+nav{position:sticky;top:0;z-index:20;justify-content:flex-start;gap:8px;padding:12px max(14px,calc((100% - 1120px)/2));background:#ffffffed;border-bottom:1px solid var(--line);box-shadow:0 5px 18px #102b4e0b;backdrop-filter:blur(12px)}
+button{border-radius:9px;padding:11px 16px;font-weight:650;letter-spacing:.005em;box-shadow:0 2px 5px #102b4e12;transition:transform .15s ease,box-shadow .15s ease,background .15s ease}
+button:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 5px 12px #102b4e20}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #60a5fa;outline-offset:2px}
+.container{max-width:1120px;margin:28px auto;padding:0 18px}
+.card{border:1px solid #e5ebf3;border-radius:16px;padding:clamp(18px,3vw,28px);box-shadow:0 10px 28px #17365d0c;margin-bottom:22px}
+h2{color:#123c69;font-size:clamp(21px,3vw,27px);letter-spacing:-.02em;margin-top:0}
+h3{color:#174c7b}
+label{font-size:14px;color:#263d58}
+input,select,textarea{border:1px solid #cbd7e5;border-radius:9px;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{border-color:#4d91ca;box-shadow:0 0 0 3px #dbeafe}
+.item{border:1px solid #e1e9f2;border-radius:12px;background:#fbfdff;padding:16px}
+.notice,.success{border-radius:10px}
+footer{border-top:1px solid var(--line);background:#fff;margin-top:36px}
+hr{border:0;border-top:1px solid #e4ebf3;margin:22px 0}
+@media(max-width:640px){header{padding:24px 18px}nav{position:static;justify-content:stretch}nav button{flex:1 1 145px;min-width:0}.container{margin:16px auto;padding:0 12px}.card{border-radius:13px;padding:16px}button{min-height:44px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important}}
+
+</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
