@@ -1,0 +1,2002 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#123c69">
+<title>CHELENQO STAGING — Test Only</title>
+<style>
+:root{--navy:#123c69;--blue:#1769aa;--green:#15803d;--red:#b91c1c;--bg:#f1f5f9;--ink:#172554}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--navy);color:white;text-align:center;padding:22px 12px}header h1{margin:5px;font-size:clamp(20px,4vw,28px)}header p{margin:6px}
+nav{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:12px;background:#e2e8f0}nav button{min-width:180px;white-space:normal;line-height:1.25;margin:0}
+button{border:0;border-radius:7px;padding:12px 16px;background:var(--blue);color:white;font-size:15px;cursor:pointer;margin:3px}
+button:disabled{background:#94a3b8;cursor:not-allowed}button.primary{background:var(--green)}button.danger{background:var(--red)}button.secondary{background:#475569}
+.container{max-width:960px;margin:22px auto;padding:0 14px}.card{background:white;padding:20px;border-radius:12px;box-shadow:0 3px 12px #00000012;margin-bottom:18px}
+.hidden{display:none!important}label{display:block;font-weight:600;margin:12px 0 5px}
+input,select,textarea{display:block;width:100%;padding:12px;margin:6px 0 12px;border:1px solid #cbd5e1;border-radius:7px;font-size:16px;background:white}
+textarea{min-height:190px;font-family:monospace;font-size:14px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.info{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-weight:bold}
+.notice{padding:12px;border-radius:8px;background:#fff7ed;color:#9a3412;line-height:1.5}
+.success{padding:12px;border-radius:8px;background:#f0fdf4;color:#166534;line-height:1.5}
+.error{color:#b91c1c;line-height:1.5}.muted{color:#64748b;font-size:14px}.item{padding:12px;border:1px solid #e2e8f0;border-radius:8px;margin:9px 0}
+ .captcha-box{padding:8px 0;margin:8px 0;min-height:90px;display:block;overflow:visible}.captcha-box iframe{max-width:100%}.captcha-box .captcha-status{display:block;min-height:64px;line-height:1.45}
+
+.captcha-status{padding:10px;border:1px dashed #cbd5e1;border-radius:7px;color:#64748b;background:#f8fafc;font-size:14px}
+.captcha-retry{background:#475569;font-size:14px;padding:9px 12px;margin-top:8px}
+.option{display:block;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:7px;padding:13px;margin:10px 0;cursor:pointer;font-weight:normal}
+.option input{display:inline-block;width:auto;margin:0 10px 0 0}#timer{font-size:20px;color:var(--red)}
+.question{font-size:19px;font-weight:bold;margin:20px 0}footer{text-align:center;padding:20px;color:#64748b}
+@media(max-width:520px){.card{padding:15px}button{padding:11px 12px}}
+.review-grid{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}.review-grid button{min-width:44px;margin:0}.review-grid button.answered{background:#15803d}.review-grid button.unanswered{background:#b91c1c}#reviewPanel h3{margin-bottom:6px}#reviewPanel p{line-height:1.5}</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+window.__CHELENQO_TURNSTILE_SCRIPT_ERROR=false;
+window.addEventListener("error",function(e){
+  if(e && e.target && e.target.src && e.target.src.indexOf("challenges.cloudflare.com/turnstile")!==-1){
+    window.__CHELENQO_TURNSTILE_SCRIPT_ERROR=true;
+    console.error("CHELENQO: Cloudflare Turnstile script failed to load.",e.message||"script-error");
+  }
+},true);
+</script>
+<link rel="preconnect" href="https://challenges.cloudflare.com">
+<!-- Cloudflare Turnstile: one official API loader shared by student and staff login. -->
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer onload="window.__CHELENQO_TURNSTILE_LOADED=true; window.__CHELENQO_TURNSTILE_SCRIPT_ERROR=false; if(typeof initTurnstile==='function') initTurnstile();" onerror="window.__CHELENQO_TURNSTILE_SCRIPT_ERROR=true; console.error('CHELENQO: Turnstile API failed to load.');"></script>
+<style>#stagingWarning{background:#991b1b;color:#fff;text-align:center;padding:12px;font-weight:bold;position:sticky;top:0;z-index:9999}</style>
+</head>
+<body>
+<div id="stagingWarning">STAGING TEST SITE — NOT THE LIVE CHELENQO WEBSITE. Use test accounts and test data only.</div>
+<header>
+<h1>CHELENQO SECONDARY SCHOOL</h1>
+<p>Digital Examination System</p>
+<p>Grades 9–12 | Student Examinations and Teacher Dashboard</p>
+</header>
+<nav>
+<button id="studentTab" type="button">Student Examination</button>
+<button id="loginTab" type="button" class="secondary" aria-controls="loginPanel">Administrator Sign-in</button>
+<button id="teacherTab" type="button" class="secondary hidden">Teacher / Admin Dashboard</button>
+<button id="resultsTab" type="button" class="secondary hidden">Results</button>
+<button id="signOutTab" type="button" class="danger hidden">Sign out</button>
+</nav>
+<main class="container">
+<section id="studentPanel" class="card">
+<h2>CHELENQO Student Login</h2>
+<p>Use your permanent CHELENQO student ID and password. You can sign in on any school laboratory computer.</p>
+<form id="studentLoginForm">
+<label for="studentIdInput">Student ID</label>
+<input id="studentIdInput" maxlength="40" required autocomplete="username" autocapitalize="characters" placeholder="CHS-09-0001">
+<label for="studentPasswordInput">Password</label>
+<input id="studentPasswordInput" type="password" required autocomplete="current-password">
+<div id="studentCaptcha" class="captcha-box" aria-label="Student CAPTCHA verification"><div class="captcha-status">Loading Cloudflare security verification… If it stays blank, use Retry security check below.</div></div>
+<button id="studentLoginButton" class="primary">Student sign in</button>
+<p id="studentLoginMessage" role="alert"></p>
+</form>
+<div id="studentVerifiedPanel" class="hidden success">
+<h3>Student account</h3>
+<p><b>Name:</b> <span id="verifiedStudentName"></span></p>
+<p><b>Student ID:</b> <span id="verifiedStudentCode"></span></p>
+<p><b>Grade:</b> <span id="verifiedStudentGrade"></span></p>
+<p><b>Stream:</b> <span id="verifiedStudentStream"></span></p>
+<p><b>Section:</b> <span id="verifiedStudentSection"></span></p>
+<div id="studentPasswordSetup" class="hidden item">
+<h3>Set your personal password</h3>
+<p class="notice">This is your first sign-in. Choose a new password before opening examinations. Do not share it with other students.</p>
+<form id="studentPasswordForm">
+<label for="currentStudentPassword">Temporary password</label>
+<input id="currentStudentPassword" type="password" required autocomplete="current-password" placeholder="Enter your temporary password">
+<label for="newStudentPassword">New password (at least 10 characters)</label>
+<input id="newStudentPassword" type="password" minlength="10" required autocomplete="new-password" placeholder="Choose your personal password">
+<label for="confirmStudentPassword">Confirm new password</label>
+<input id="confirmStudentPassword" type="password" minlength="10" required autocomplete="new-password" placeholder="Enter your new password again">
+<button class="primary" type="submit">Save my password</button>
+<p id="studentPasswordMessage" role="alert"></p>
+</form>
+</div>
+<button id="loadStudentExamsButton" type="button" class="primary">Load available examinations</button>
+<div id="studentExamList"></div>
+<button id="studentLogoutButton" type="button" class="danger">Student sign out</button>
+</div>
+</section>
+
+<section id="examPanel" class="card hidden">
+<div class="info"><span id="examStudentLabel"></span><span id="timer">00:00</span></div><hr>
+<div id="questionWorkspace">
+ <div class="info"><span id="questionNumber"></span><span id="answeredCount"></span></div>
+ <p id="questionText" class="question"></p>
+ <div id="options"></div><hr>
+ <button id="previousBtn" type="button" class="secondary">Previous</button>
+ <button id="nextBtn" type="button">Next</button>
+ <button id="submitBtn" type="button" class="danger">Review before submit</button>
+</div>
+<div id="reviewPanel" class="hidden" aria-live="polite">
+ <h2>Review Your Answers</h2>
+ <p>Check your progress. Select any question number to return to it before submitting.</p>
+ <div class="info"><strong id="reviewAnsweredCount"></strong><strong id="reviewUnansweredCount"></strong></div>
+ <h3>Answered questions</h3><div id="reviewAnsweredList" class="review-grid"></div>
+ <h3>Unanswered questions</h3><div id="reviewUnansweredList" class="review-grid"></div>
+ <button id="backToQuestionsBtn" type="button" class="secondary">Return to examination</button>
+ <button id="confirmSubmitBtn" type="button" class="danger">Confirm and submit examination</button>
+</div>
+<p id="examMessage" role="alert"></p>
+</section>
+
+<section id="resultPanel" class="card hidden">
+<h2>Examination Result</h2>
+<p id="resultStudent"></p><p id="resultExamLabel"></p>
+<h3 id="resultScore"></h3><p id="resultMessage"></p>
+<button id="returnStudent" type="button" class="primary">Return to student page</button>
+</section>
+
+<section id="loginPanel" class="card hidden">
+<h2>Teacher / Administrator Sign-in</h2>
+<form id="loginForm">
+<label for="loginEmail">Teacher or administrator email</label>
+<input id="loginEmail" type="email" required autocomplete="username" placeholder="teacher@example.com">
+<label for="loginPassword">Password</label>
+<input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Enter your password">
+<div id="staffCaptcha" class="captcha-box" aria-label="Staff CAPTCHA verification" role="group"><div class="captcha-status">Loading Cloudflare security verification… If it stays blank, use Retry security check below.</div></div>
+<div>
+<button id="forgotPasswordButton" type="button" class="secondary">Forgot password?</button>
+</div>
+<button id="loginButton" type="submit" class="primary">Sign in</button>
+<p id="loginMessage" role="alert"></p>
+</form>
+<p class="muted">Only authenticated CHELENQO teachers and administrators can use this dashboard. Teachers can access only their assigned subjects.</p>
+</section>
+
+<section id="resetPanel" class="card hidden">
+<h2>Reset your password</h2>
+<p class="muted">Enter your CHELENQO teacher or administrator email. If the account is registered, Supabase will send a password-reset email.</p>
+<form id="forgotPasswordForm">
+<label for="resetEmail">Email address</label>
+<input id="resetEmail" type="email" required autocomplete="email" placeholder="teacher@example.com">
+<div id="resetCaptcha" class="captcha-box" aria-label="Password reset CAPTCHA"><div class="captcha-status">Loading Cloudflare security verification…</div></div>
+<button id="sendResetButton" type="submit" class="primary">Send reset email</button>
+<button id="backToLoginButton" type="button" class="secondary">Back to sign in</button>
+<p id="resetMessage" role="alert"></p>
+</form>
+</section>
+
+<section id="newPasswordPanel" class="card hidden">
+<h2>Choose a new password</h2>
+<p class="muted">Enter a new password of at least 10 characters.</p>
+<form id="newPasswordForm">
+<label for="newPassword">New password</label>
+<input id="newPassword" type="password" minlength="10" required autocomplete="new-password" placeholder="At least 10 characters">
+<label for="confirmNewPassword">Confirm new password</label>
+<input id="confirmNewPassword" type="password" minlength="10" required autocomplete="new-password" placeholder="Enter the password again">
+<button id="saveNewPasswordButton" type="submit" class="primary">Save new password</button>
+<p id="newPasswordMessage" role="alert"></p>
+</form>
+</section>
+
+<section id="teacherPanel" class="card hidden">
+<h2>Teacher / Administrator Dashboard</h2>
+<p id="adminStatus" class="success"></p>
+<div id="adminOnlyTools">
+<h3>Create student accounts</h3>
+<p class="notice">Upload an Excel workbook (.xlsx or .xls) with columns: Student Name, Grade, Section, Stream, Age, Sex. Age and Sex are optional. Grades 9–10 use General; Grades 11–12 use Natural Science or Social Science. You can upload up to 100 students per batch.</p>
+<div class="item">
+ <label for="studentExcelFile">Student Excel file</label>
+ <input id="studentExcelFile" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel">
+ <button id="importStudentExcelButton" type="button">Import student Excel file</button>
+ <button id="downloadStudentTemplateButton" type="button" class="secondary">Download Excel template</button>
+ <p id="studentExcelMessage" role="status" class="muted"></p>
+</div>
+<label for="studentBatchInput">Student list (review before creating accounts)</label>
+<textarea id="studentBatchInput" placeholder="Hana Bekele | 12 | Natural Science | A | 18 | Female&#10;Dawit Kebede | 11 | Social Science | B | 17 | Male&#10;Abdi Ali | 9 | General | A | 15 | Male"></textarea>
+<button id="createStudentAccountsButton" type="button" class="primary">Generate student IDs and temporary passwords</button>
+<p id="studentAccountsMessage" role="status"></p>
+<div id="studentAccountsPanel" class="hidden">
+<p class="notice">Temporary passwords are shown once. Download or print this list and distribute each student's credentials privately. Do not post the list publicly.</p>
+<textarea id="studentAccountsOutput" readonly></textarea>
+<button id="copyStudentAccountsButton" type="button">Copy credentials</button>
+<button id="downloadStudentAccountsButton" type="button" class="secondary">Download credentials Excel</button>
+</div>
+</div>
+<hr>
+<hr>
+<h3>Student Management</h3>
+<p class="muted">Search CHELENQO student accounts, view their class information, and issue a new temporary password when a student forgets their password.</p>
+<div class="item">
+  <div class="grid">
+    <div>
+      <label for="studentManagementSearch">Search student</label>
+      <input id="studentManagementSearch" type="search" maxlength="80" placeholder="Student ID or student name">
+    </div>
+    <div style="display:flex;align-items:end">
+      <button id="loadStudentRosterButton" type="button" class="primary">Load Student Roster</button>
+    </div>
+  </div>
+  <p id="studentManagementMessage" role="status"></p>
+  <div id="studentManagementList"></div>
+<div id="transcriptPanel" class="card hidden" style="margin-top:16px">
+  <div class="topline">
+    <div>
+      <h3>Student Transcript</h3>
+      <p id="transcriptStudentMeta" class="muted"></p>
+    </div>
+    <button id="closeTranscriptButton" type="button" class="secondary">Close Transcript</button>
+  </div>
+  <div id="transcriptPreview"></div>
+  <button id="printTranscriptButton" type="button" class="primary">Print / Save Transcript as PDF</button>
+  <p id="transcriptMessage" role="status"></p>
+</div>
+</div>
+<section id="teacherAssignmentSection" class="item">
+<h3>Teacher Subject Assignments</h3>
+<p class="muted">Assign a CHELENQO teacher to the subject they are responsible for preparing. The teacher will then see only their assigned subjects when creating examinations.</p>
+<div class="grid">
+<div>
+<label for="assignmentTeacher">Teacher</label>
+<select id="assignmentTeacher"><option value="">Select teacher</option></select>
+</div>
+<div>
+<label for="assignmentSubject">Subject</label>
+<select id="assignmentSubject"><option value="">Select subject</option></select>
+</div>
+</div>
+<button id="assignTeacherButton" type="button" class="primary">Assign Teacher to Subject</button>
+<button id="refreshAssignmentsButton" type="button" class="secondary">Refresh Assignments</button>
+<p id="assignmentMessage" role="status"></p>
+<div id="teacherAssignmentsList"></div>
+</section>
+<hr><h3>Create an examination</h3>
+<form id="examForm">
+<div class="grid">
+<div><label for="examGrade">Grade</label><select id="examGrade" required><option value="">Select grade</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select></div>
+<div><label for="examSubject">Subject</label><select id="examSubject" required><option value="">Select grade first</option></select></div>
+<div><label for="examTitle">Examination title</label><input id="examTitle" required maxlength="200"></div>
+<div><label for="examDuration">Duration (minutes)</label><input id="examDuration" type="number" min="1" max="240" value="60" required></div>
+<div><label for="examSemester">Semester</label><select id="examSemester" required><option value="">Select semester</option><option value="Semester I">Semester I</option><option value="Semester II">Semester II</option></select></div>
+<div><label for="examAcademicYear">Academic year</label><input id="examAcademicYear" required maxlength="20" placeholder="2018 E.C."></div>
+</div>
+<h4>Choose how to add questions</h4>
+<div class="grid">
+ <div class="item">
+  <strong>Import a Microsoft Word exam</strong>
+  <p class="muted">Upload a .docx file containing numbered questions, options A–D, and an answer key. Review the extracted questions before saving.</p>
+  <label for="wordExamFile">Word document (.docx)</label>
+  <input id="wordExamFile" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+  <button id="importWordButton" type="button">Import Word questions</button>
+  <p id="wordImportMessage" role="status" class="muted"></p>
+ </div>
+ <div class="item">
+  <strong>Create questions manually</strong>
+  <p class="muted">Enter or edit the question data below. The Word importer also fills this editor so you can correct the result.</p>
+ </div>
+</div>
+<label for="questionsJson">Questions (JSON editor)</label>
+<textarea id="questionsJson" required spellcheck="false">[
+  {
+    "question": "Which of the following is a strong acid?",
+    "options": ["CH3COOH", "HCl", "H2CO3", "HF"],
+    "answer": 1,
+    "marks": 1
+  }
+]</textarea>
+<p class="muted">Each question needs question, options, answer (zero-based index), and optional marks.</p>
+<button class="primary">Create examination</button><p id="teacherMessage" role="status"></p>
+</form>
+<hr><h3 id="examListHeading">My Examinations &amp; Publication Status</h3><p id="examListHelp" class="muted">Track the approval and publication status of examinations you created. Only published examinations are available to students.</p><div id="examStatusSummary" class="info"></div><div id="examList"></div>
+<div id="examPreviewPanel" class="card hidden" style="margin-top:16px">
+  <div class="topline">
+    <div>
+      <h3 id="examPreviewTitle" style="margin-bottom:4px">Exam Preview</h3>
+      <p id="examPreviewMeta" class="muted" style="margin-top:0"></p>
+    </div>
+    <button id="closeExamPreviewButton" type="button" class="secondary">Close Preview</button>
+  </div>
+  <p class="notice">Administrator preview only. This does not start a student attempt, does not submit answers, and does not create a result.</p>
+  <div id="examPreviewQuestions"></div>
+</div>
+<section id="teacherResultsSection" class="item hidden">
+<h3>My Assigned Subject Results</h3>
+<p class="muted">View submitted and graded student results only for subjects assigned to your teacher account. Select filters, then download Excel or print/save as PDF.</p>
+<div class="grid">
+ <div><label for="teacherResultGrade">Grade</label><select id="teacherResultGrade"><option value="">All assigned grades</option></select></div>
+ <div><label for="teacherResultSubject">Assigned subject</label><select id="teacherResultSubject"><option value="">All my assigned subjects</option></select></div>
+ <div><label for="teacherResultSection">Section</label><input id="teacherResultSection" maxlength="20" placeholder="A, B, C..."></div>
+ <div><label for="teacherResultStream">Stream</label><select id="teacherResultStream"><option value="">All streams</option><option value="General">General</option><option value="Natural Science">Natural Science</option><option value="Social Science">Social Science</option></select></div>
+ <div><label for="teacherResultSemester">Semester</label><select id="teacherResultSemester"><option value="">All semesters</option><option value="Semester I">Semester I</option><option value="Semester II">Semester II</option></select></div>
+ <div><label for="teacherResultYear">Academic year</label><input id="teacherResultYear" maxlength="20" placeholder="e.g. 2018 E.C."></div>
+</div>
+<button id="loadTeacherResultsButton" type="button" class="primary">Load My Results</button>
+<button id="downloadTeacherResultsButton" type="button" class="secondary" disabled>Download Excel (.xlsx)</button>
+<button id="printTeacherResultsButton" type="button" class="secondary" disabled>Print / Save PDF</button>
+<p id="teacherResultsMessage" role="status" class="muted"></p>
+<div id="teacherResultsSummary" class="info"></div>
+<div id="teacherResultsList"></div>
+</section>
+</section>
+
+<section id="resultsPanel" class="card hidden">
+<h2>Student Result Roster</h2>
+<p class="muted">Generate a class roster with rank, every available subject, total, average, percentage and status. Grades 11–12 remain separated by Natural Science and Social Science.</p>
+<div class="grid">
+<div>
+<label for="resultGrade">Grade</label>
+<select id="resultGrade">
+<option value="">All grades</option>
+<option value="9">Grade 9</option>
+<option value="10">Grade 10</option>
+<option value="11">Grade 11</option>
+<option value="12">Grade 12</option>
+</select>
+</div>
+<div>
+<label for="resultStream">Stream</label>
+<select id="resultStream">
+<option value="">All streams</option>
+<option value="General">General</option>
+<option value="Natural Science">Natural Science</option>
+<option value="Social Science">Social Science</option>
+</select>
+</div>
+<div>
+<label for="resultSection">Section</label>
+<input id="resultSection" maxlength="20" placeholder="A, B, C...">
+</div>
+<div>
+<label for="resultSubject">Subject filter</label>
+<select id="resultSubject">
+<option value="">All subjects</option>
+</select>
+</div>
+<div>
+<label for="resultExam">Examination</label>
+<select id="resultExam">
+<option value="">All examinations</option>
+</select>
+</div>
+<div>
+<label for="resultSemester">Semester</label>
+<select id="resultSemester">
+<option value="">All semesters</option>
+<option value="Semester I">Semester I</option>
+<option value="Semester II">Semester II</option>
+</select>
+</div>
+<div>
+<label for="resultAcademicYear">Academic year</label>
+<input id="resultAcademicYear" maxlength="20" placeholder="e.g. 2018 E.C.">
+</div>
+</div>
+<div>
+<button id="loadFilteredResultsButton" type="button" class="primary">Generate Result Roster</button>
+<button id="clearResultFiltersButton" type="button" class="secondary">Clear Filters</button>
+<button id="printResultsButton" type="button" class="secondary">Print Roster</button>
+<button id="downloadResultsXlsxButton" type="button" class="secondary">Download Excel (.xlsx)</button>
+</div>
+<p id="resultsMessage" role="status"></p>
+<div id="resultsSummary" class="info"></div>
+<div id="resultsList"></div>
+</section>
+</main>
+<footer>&copy; 2026 Chelenqo Secondary School · <a href="./registration.html">New student? Register online</a></footer>
+<script>
+"use strict";
+const SUPABASE_URL="https://czjeucukpglwpdgikrfi.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_W22ZrJqQUmPOpP62G1nSYw_Lr-hQkOj";
+const REQUIRED_SCHOOL_ID="CHELENQO";
+const TURNSTILE_SITE_KEY="0x4AAAAAAGCCoGUVEAouz5uS";
+const AUTH_REDIRECT_URL="https://maniabayneh-dot.github.io/chelenqo-digital-examination-system/index-staging.html";
+let studentCaptchaWidget=null;
+let staffCaptchaWidget=null;
+let resetCaptchaWidget=null;
+let studentCaptchaToken="";
+let staffCaptchaToken="";
+let resetCaptchaToken="";
+
+function onStudentCaptchaSuccess(token){
+  studentCaptchaToken=token||"";
+  message("studentLoginMessage","Security verification complete. You can now sign in.","success");
+}
+function onStudentCaptchaExpired(){ studentCaptchaToken=""; }
+function onStudentCaptchaError(code){
+  studentCaptchaToken="";
+  console.error("CHELENQO: Student Turnstile error:",code);
+  showTurnstileFailure("student",code);
+}
+function onStaffCaptchaSuccess(token){
+  staffCaptchaToken=token||"";
+  message("loginMessage","Security verification complete. You can now sign in.","success");
+}
+function onStaffCaptchaExpired(){ staffCaptchaToken=""; }
+function onStaffCaptchaError(code){
+  staffCaptchaToken="";
+  console.error("CHELENQO: Staff Turnstile error:",code);
+  showTurnstileFailure("staff",code);
+}
+function onResetCaptchaSuccess(token){resetCaptchaToken=token||"";message("resetMessage","Security verification complete. You can request a password reset.","success");}
+function onResetCaptchaExpired(){resetCaptchaToken="";}
+function onResetCaptchaError(code){resetCaptchaToken="";console.error("CHELENQO: Reset Turnstile error:",code);showTurnstileFailure("reset",code);}
+
+function captchaContainer(kind){
+  return document.getElementById(kind==="student"?"studentCaptcha":kind==="reset"?"resetCaptcha":"staffCaptcha");
+}
+function captchaPanel(kind){
+  return document.getElementById(kind==="student"?"studentPanel":kind==="reset"?"resetPanel":"loginPanel");
+}
+function captchaWidget(kind){
+  return kind==="student"?studentCaptchaWidget:kind==="reset"?resetCaptchaWidget:staffCaptchaWidget;
+}
+function setCaptchaWidget(kind,widget){
+  if(kind==="student")studentCaptchaWidget=widget;
+  else if(kind==="reset")resetCaptchaWidget=widget;
+  else staffCaptchaWidget=widget;
+}
+function clearCaptchaToken(kind){
+  if(kind==="student")studentCaptchaToken="";
+  else if(kind==="reset")resetCaptchaToken="";
+  else staffCaptchaToken="";
+}
+
+function renderCaptcha(kind){
+  const container=captchaContainer(kind);
+  const panel=captchaPanel(kind);
+  if(!container||!panel||panel.classList.contains("hidden"))return false;
+  if(!window.turnstile||typeof window.turnstile.render!=="function")return false;
+  if(captchaWidget(kind)!==null)return true;
+
+  const renderNow=function(){
+    if(panel.classList.contains("hidden")||!document.body.contains(container))return false;
+    if(captchaWidget(kind)!==null)return true;
+    container.innerHTML="";
+    clearCaptchaToken(kind);
+
+    try{
+      const widget=window.turnstile.render(container,{
+        sitekey:TURNSTILE_SITE_KEY,
+        theme:"auto",
+        size:"normal",
+        appearance:"always",
+        execution:"render",
+        retry:"auto",
+        "retry-interval":8000,
+        "refresh-expired":"auto",
+        callback:function(token){
+          if(kind==="student")onStudentCaptchaSuccess(token);
+          else if(kind==="reset")onResetCaptchaSuccess(token);
+          else onStaffCaptchaSuccess(token);
+        },
+        "expired-callback":function(){
+          if(kind==="student")onStudentCaptchaExpired();
+          else if(kind==="reset")onResetCaptchaExpired();
+          else onStaffCaptchaExpired();
+        },
+        "error-callback":function(code){
+          if(kind==="student")onStudentCaptchaError(code);
+          else if(kind==="reset")onResetCaptchaError(code);
+          else onStaffCaptchaError(code);
+        }
+      });
+      setCaptchaWidget(kind,widget);
+      console.log("CHELENQO: Turnstile widget rendered:",kind);
+      return true;
+    }catch(error){
+      console.error("CHELENQO: Turnstile render failed:",error);
+      showTurnstileFailure(kind,error.message||"render-error");
+      return false;
+    }
+  };
+
+  // Turnstile API is loaded synchronously (without async/defer); render directly.
+  return renderNow();
+}
+
+function waitForTurnstile(kind,attempt=0){
+  const panel=captchaPanel(kind);
+  const container=captchaContainer(kind);
+  if(!panel||panel.classList.contains("hidden")||!container)return;
+  if(window.turnstile&&typeof window.turnstile.render==="function"){
+    renderCaptcha(kind);
+    return;
+  }
+  if(attempt===0&&captchaWidget(kind)===null){
+    container.innerHTML='<div class="captcha-status">Loading Cloudflare security verification… If it remains blank, your browser privacy settings or an extension may be blocking it.</div>';
+  }
+  if(attempt>=40){
+    showTurnstileFailure(
+      kind,
+      window.__CHELENQO_TURNSTILE_SCRIPT_ERROR
+        ?"Cloudflare Turnstile script failed to load (blocked or network error)."
+        :"Cloudflare Turnstile did not finish loading. Check browser blocking and retry."
+    );
+    return;
+  }
+  setTimeout(function(){waitForTurnstile(kind,attempt+1);},250);
+}
+
+function initTurnstile(){
+  let rendered=false;
+  const studentPanel=document.getElementById("studentPanel");
+  const loginPanel=document.getElementById("loginPanel");
+  if(studentPanel&&!studentPanel.classList.contains("hidden")){
+    rendered=renderCaptcha("student")||rendered;
+  }
+  if(loginPanel&&!loginPanel.classList.contains("hidden")){
+    rendered=renderCaptcha("staff")||rendered;
+  }
+  const resetPanel=document.getElementById("resetPanel");
+  if(resetPanel&&!resetPanel.classList.contains("hidden")){
+    rendered=renderCaptcha("reset")||rendered;
+  }
+  return rendered;
+}
+
+function showTurnstileFailure(kind,code){
+  const target=kind==="student"?"studentCaptcha":kind==="reset"?"resetCaptcha":"staffCaptcha";
+  const messageId=kind==="student"?"studentLoginMessage":kind==="reset"?"resetMessage":"loginMessage";
+  const el=document.getElementById(target);
+  if(!el)return;
+
+  clearCaptchaToken(kind);
+  const oldWidget=captchaWidget(kind);
+  if(oldWidget!==null&&window.turnstile){
+    try{window.turnstile.remove(oldWidget);}catch(e){}
+  }
+  setCaptchaWidget(kind,null);
+  el.innerHTML="";
+
+  const errorCode=String(code||"unknown");
+  let explanation="";
+  if(/^300/.test(errorCode)||/^600/.test(errorCode)){
+    explanation="Cloudflare could not complete the security challenge. Tap Retry security check. If it continues, try Chrome Incognito, disable VPN/ad-blocking/privacy blocking, or try another network.";
+  }else if(errorCode==="110200"||errorCode==="400021"){
+    explanation="The Turnstile widget does not authorize maniabayneh-dot.github.io. Add this hostname to the active Turnstile widget in Cloudflare.";
+  }else if(errorCode==="110100"||errorCode==="110110"||errorCode==="400020"){
+    explanation="The Turnstile site key is invalid or unavailable. Copy the current site key from the active CHELENQO Turnstile widget and update this page.";
+  }else if(errorCode==="400070"){
+    explanation="The CHELENQO Turnstile widget is disabled. Enable the widget in Cloudflare.";
+  }else if(errorCode==="200500"){
+    explanation="The Turnstile frame could not load. Make sure challenges.cloudflare.com is not blocked by the browser, network, VPN, or privacy software.";
+  }else{
+    explanation="Cloudflare security verification failed. Tap Retry security check and try again.";
+  }
+
+  const box=document.createElement("div");
+  box.className="captcha-status";
+  const text=document.createElement("div");
+  text.textContent="Cloudflare security verification failed ("+errorCode+"). "+explanation;
+
+  const retry=document.createElement("button");
+  retry.type="button";
+  retry.className="captcha-retry";
+  retry.textContent="Retry security check";
+  retry.onclick=function(){
+    el.innerHTML="";
+    waitForTurnstile(kind);
+  };
+
+  box.appendChild(text);
+  box.appendChild(document.createElement("br"));
+  box.appendChild(retry);
+  el.appendChild(box);
+
+  message(
+    messageId,
+    "Cloudflare verification did not start. Tap Retry security check; if the error repeats, try Chrome Incognito or another network.",
+    "error"
+  );
+}
+function resetCaptcha(kind){
+  clearCaptchaToken(kind);
+  const widget=captchaWidget(kind);
+  if(widget!==null&&window.turnstile){
+    try{window.turnstile.reset(widget);}catch(e){}
+  }
+}
+
+window.addEventListener("load",function(){
+  setTimeout(function(){
+    waitForTurnstile("student");
+    if(!document.getElementById("loginPanel")?.classList.contains("hidden")){
+      waitForTurnstile("staff");
+    }
+  },100);
+});
+
+window.addEventListener("pageshow",function(){
+  setTimeout(function(){initTurnstile();},250);
+});
+
+function openLoginPanel(){
+  showPanel("loginPanel");
+  waitForTurnstile("staff");
+  const email=document.getElementById("loginEmail");
+  if(email)email.focus();
+}
+
+function openResetPanel(){
+  showPanel("resetPanel");
+  waitForTurnstile("reset");
+  const email=document.getElementById("loginEmail");
+  const resetEmail=document.getElementById("resetEmail");
+  if(resetEmail&&email&&email.value.trim())resetEmail.value=email.value.trim();
+  if(resetEmail)resetEmail.focus();
+}
+
+const $=id=>document.getElementById(id);
+$("studentTab").addEventListener("click",async()=>{
+  // Always return to the student login/dashboard after leaving staff mode.
+  authenticatedAdmin=false;
+  currentRole=null;
+  currentSubjects=[];
+  clearTeacherResultCache();
+  student=null;
+  studentMustChangePassword=false;
+  studentCurrentPassword="";
+  showPanel("studentPanel");
+  const {data:{session}}=await db.auth.getSession();
+  if(session){
+    const {data:p}=await db.from("profiles").select("role").eq("id",session.user.id).maybeSingle();
+    if(p?.role==="admin"||p?.role==="teacher"){
+      try{await db.auth.signOut({scope:"local"});}catch(e){}
+    }
+  }
+  setAdmin(false);
+  $("studentLoginForm").classList.remove("hidden");
+  $("studentVerifiedPanel").classList.add("hidden");
+  $("studentLoginForm").reset();
+  $("studentExamList").innerHTML="";
+  message("studentLoginMessage","Enter your CHELENQO student ID and password.","muted");
+  waitForTurnstile("student");
+});
+
+$("loginTab").addEventListener("click",openLoginPanel);
+$("forgotPasswordButton").addEventListener("click",openResetPanel);
+$("backToLoginButton").addEventListener("click",openLoginPanel);
+
+$("forgotPasswordForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const button=$("sendResetButton");
+ const email=$("resetEmail").value.trim();
+ if(!email){message("resetMessage","Enter your CHELENQO teacher or administrator email.");return;}
+ button.disabled=true;
+ try{
+  const redirectUrl=AUTH_REDIRECT_URL;
+  if(!resetCaptchaToken){waitForTurnstile("reset");throw Error("Complete the Cloudflare verification before requesting a password reset.");}
+  const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:redirectUrl,captchaToken:resetCaptchaToken});
+  resetCaptchaToken="";
+  if(resetCaptchaWidget!==null&&window.turnstile){try{window.turnstile.reset(resetCaptchaWidget)}catch(e){}}
+  if(error)throw error;
+  message("resetMessage","If this email belongs to a CHELENQO account, a password-reset email has been sent. Check your inbox and spam folder.","success");
+ }catch(err){
+  console.error("Password reset request:",err);
+  message("resetMessage",err.message||"Could not send the password-reset email.");
+ }finally{
+  button.disabled=false;
+ }
+});
+
+$("newPasswordForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ const button=$("saveNewPasswordButton");
+ const password=$("newPassword").value;
+ const confirmation=$("confirmNewPassword").value;
+ if(password.length<10){message("newPasswordMessage","Choose a password with at least 10 characters.");return;}
+ if(password!==confirmation){message("newPasswordMessage","The two new passwords do not match.");return;}
+ button.disabled=true;
+ try{
+  const {error}=await db.auth.updateUser({password});
+  if(error)throw error;
+  message("newPasswordMessage","Password changed successfully. You can now sign in with your new password.","success");
+  $("newPasswordForm").reset();
+  setTimeout(async()=>{
+   await db.auth.signOut();
+   openLoginPanel();
+  },1500);
+ }catch(err){
+  console.error("Password update:",err);
+  message("newPasswordMessage",err.message||"Could not change your password.");
+ }finally{
+  button.disabled=false;
+ }
+});
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{
+ auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}
+});
+const panels=["studentPanel","examPanel","resultPanel","loginPanel","resetPanel","newPasswordPanel","teacherPanel","resultsPanel"];
+let student=null, currentUser=null, activeExam=null, questions=[], answers={}, currentQuestion=0, attemptId=null;
+let timerHandle=null, autoSubmitRetryHandle=null, answerSaveHandle=null, submitInFlight=false, answersDirty=false, secondsLeft=0, examDeadlineMs=0, autoSubmitStarted=false, authenticatedAdmin=false, currentRole=null, currentSubjects=[];
+let teacherResultRows=[], teacherResultOwnerId=null, teacherResultsRequest=0;
+let studentMustChangePassword=false, generatedStudentAccounts=[];
+let studentCurrentPassword="";
+
+function showPanel(id){panels.forEach(p=>$(p).classList.toggle("hidden",p!==id));}
+function message(id,text,kind="error"){$(id).textContent=text;$(id).className=kind;}
+function clearTeacherResultCache(){
+ teacherResultsRequest++;
+ teacherResultRows=[];teacherResultOwnerId=null;
+ $("teacherResultsList").textContent="";$("teacherResultsSummary").textContent="";
+ $("downloadTeacherResultsButton").disabled=true;$("printTeacherResultsButton").disabled=true;
+ $("teacherResultGrade").value="";$("teacherResultSubject").value="";$("teacherResultSection").value="";
+ $("teacherResultStream").value="";$("teacherResultSemester").value="";$("teacherResultYear").value="";
+ message("teacherResultsMessage","Sign in as a teacher and load results to enable export.","muted");
+}
+function escapeCsv(v){return '"'+String(v??"").replace(/"/g,'""')+'"';}
+
+async function refreshAdmin(){
+ const {data:{session}}=await db.auth.getSession();
+ if(!session){setAdmin(false);return false;}
+ const {data:p,error}=await db.from("profiles").select("role,school_id").eq("id",session.user.id).maybeSingle();
+ const ok=!error&&p&&["admin","teacher"].includes(p.role)&&p.school_id===REQUIRED_SCHOOL_ID;
+ setAdmin(!!ok,session.user.id,ok?p.role:null);return !!ok;
+}
+function setAdmin(ok,id=null,role=null){
+ const nextUserId=ok&&id?id:null;
+ if(!ok||currentUser?.id!==nextUserId||currentRole!==role)clearTeacherResultCache();
+ authenticatedAdmin=ok;currentRole=ok?role:null;currentUser=ok&&id?{id}:null;
+ $("teacherTab").classList.toggle("hidden",!ok);
+ $("resultsTab").classList.toggle("hidden",!ok||role!=="admin");
+ $("signOutTab").classList.toggle("hidden",!ok);
+ $("loginTab").classList.toggle("hidden",ok);
+ $("adminOnlyTools").classList.toggle("hidden",!ok||role!=="admin");
+ $("teacherResultsSection").classList.toggle("hidden",!ok||role!=="teacher");
+ $("adminStatus").textContent=!ok?"":role==="admin"?"Verified CHELENQO administrator":"Verified CHELENQO teacher — assigned subjects only";
+ if(!ok&&(! $("teacherPanel").classList.contains("hidden")||!$("resultsPanel").classList.contains("hidden")))showPanel("studentPanel");
+}
+$("studentIdInput").addEventListener("input",e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g,""));
+
+$("teacherTab").addEventListener("click",async()=>{
+  if(!await refreshAdmin())return;
+  showPanel("teacherPanel");
+  await loadSubjects();
+  await renderExamList();
+  if(currentRole==="admin"){
+   try{await loadTeacherAssignments();}catch(err){message("assignmentMessage",err.message||"Could not load teacher assignments.");}
+  }
+});
+
+$("resultsTab").addEventListener("click",async()=>{
+  if(currentRole!=="admin"||!await refreshAdmin()){
+    message("loginMessage","Administrator sign-in is required to view results.");
+    showPanel("loginPanel");
+    return;
+  }
+  showPanel("resultsPanel");
+  await loadResultFilterOptions();
+});
+
+$("resultStream").addEventListener("change",()=>{});
+$("resultSection").addEventListener("input",()=>{});
+$("resultSemester").addEventListener("change",()=>{});
+$("resultAcademicYear").addEventListener("input",()=>{});
+
+$("clearResultFiltersButton").addEventListener("click",async()=>{
+  $("resultGrade").value="";
+  $("resultStream").value="";
+  $("resultSection").value="";
+  $("resultSubject").innerHTML='<option value="">All subjects</option>';
+  $("resultExam").innerHTML='<option value="">All examinations</option>';
+  $("resultSemester").value="";
+  $("resultAcademicYear").value="";
+  $("resultsList").textContent="";
+  $("resultsSummary").textContent="";
+  message("resultsMessage","Result filters cleared.","muted");
+  try{await loadResultFilterOptions();}catch(e){}
+});
+
+$("signOutTab").addEventListener("click",function(e){
+  e.preventDefault();
+  const b=$("signOutTab");
+  if(b){b.disabled=true;b.textContent="Signing out…";}
+  authenticatedAdmin=false;
+  currentRole=null;
+  currentSubjects=[];
+  student=null;
+  try{
+    sessionStorage.clear();
+    const projectRef=new URL(SUPABASE_URL).hostname.split(".")[0];
+    localStorage.removeItem("sb-"+projectRef+"-auth-token");
+    localStorage.removeItem("supabase.auth.token");
+  }catch(err){}
+  try{db.auth.signOut({scope:"local"}).catch(()=>{});}catch(err){}
+  setAdmin(false);
+  // After administrator sign-out, return to the normal student login/dashboard,
+  // not the administrator login panel.
+  $("studentLoginForm").classList.remove("hidden");
+  $("studentVerifiedPanel").classList.add("hidden");
+  $("studentLoginForm").reset();
+  $("studentExamList").innerHTML="";
+  showPanel("studentPanel");
+  message("studentLoginMessage","Signed out successfully. Student Examination is ready.","success");
+  waitForTurnstile("student");
+  if(b){b.disabled=false;b.textContent="Sign out";}
+  waitForTurnstile("staff");
+});
+
+function studentAuthEmail(studentId){
+ return studentId.toLowerCase().replaceAll("-","")+"@students.chelenqo.invalid";
+}
+
+function showVerifiedStudent(data, notice="Student account recognized.", mustChange=false) {
+ student=Array.isArray(data)?data[0]:data;
+ if(!student?.student_code)throw Error("Student account verification failed.");
+ studentMustChangePassword=!!mustChange;
+ $("verifiedStudentName").textContent=student.full_name;
+ $("verifiedStudentCode").textContent=student.student_code;
+ $("verifiedStudentGrade").textContent=student.grade_level;
+ $("verifiedStudentStream").textContent=student.stream||"General";
+ $("verifiedStudentSection").textContent=student.section;
+ $("studentLoginForm").classList.add("hidden");
+ $("studentVerifiedPanel").classList.remove("hidden");
+ $("studentPasswordSetup").classList.toggle("hidden",!studentMustChangePassword);
+ $("loadStudentExamsButton").classList.toggle("hidden",studentMustChangePassword);
+ $("studentExamList").textContent="";
+ message("studentLoginMessage",mustChange?"First sign-in: enter your temporary password and choose a personal password.":notice,"success");
+}
+
+async function restoreVerifiedStudentSession() {
+ const {data:{session}}=await db.auth.getSession();
+ if(!session)return false;
+ const {data:profile,error}=await db.from("profiles")
+  .select("role,school_id,student_code,must_change_password,stream")
+  .eq("id",session.user.id).maybeSingle();
+ if(error)throw error;
+ if(profile?.role==="admin"||profile?.role==="teacher")return false;
+ if(profile?.role!=="student"||profile?.school_id!=="CHELENQO"||!profile.student_code)return false;
+ const {data,error:verifyError}=await db.rpc("get_verified_student_profile");
+ if(verifyError)throw verifyError;
+ const row=Array.isArray(data)?data[0]:data;
+ if(!row?.student_code)return false;
+ row.stream=profile.stream||"General";
+ showVerifiedStudent(row,"Welcome back. Your student account is signed in.",profile.must_change_password);
+ return true;
+}
+
+$("studentLoginForm").addEventListener("submit",async e=>{
+ e.preventDefault();const btn=$("studentLoginButton");btn.disabled=true;
+ try{
+  const {data:{session}}=await db.auth.getSession();
+  if(session){
+   const {data:p,error:profileError}=await db.from("profiles")
+    .select("role,school_id,student_code,must_change_password,stream")
+    .eq("id",session.user.id).maybeSingle();
+   if(profileError)throw profileError;
+   if(p?.role==="admin"||p?.role==="teacher")throw Error("Sign out of the staff account before student login.");
+   if(p?.role==="student"&&p.school_id==="CHELENQO"&&p.student_code){
+    const {data:existing,error:existingError}=await db.rpc("get_verified_student_profile");
+    if(existingError)throw existingError;
+    const existingStudent=Array.isArray(existing)?existing[0]:existing;
+    if(existingStudent?.student_code){
+     showVerifiedStudent(existingStudent,"This student account is already signed in.",p.must_change_password);
+     return;
+    }
+   }
+   await db.auth.signOut();
+  }
+  const studentId=$("studentIdInput").value.trim().toUpperCase();
+  const password=$("studentPasswordInput").value;
+  if(!/^CHS-[0-9]{2}-[0-9]{4,}$/.test(studentId))throw Error("Enter the CHELENQO student ID printed on your credential slip.");
+  if(!password)throw Error("Enter your password.");
+  if(!studentCaptchaToken){initTurnstile();throw Error("Complete the CAPTCHA verification before continuing. If the CAPTCHA is not visible, refresh the page and try again.");}
+  const {data:loginData,error:loginError}=await db.auth.signInWithPassword({
+   email:studentAuthEmail(studentId),
+   password,
+   options:{captchaToken:studentCaptchaToken}
+  });
+  resetCaptcha("student");
+  if(loginError)throw Error("Student ID or password is incorrect.");
+  /* Password is never stored in JavaScript after authentication. */
+  const {data:profile,error:profileError}=await db.from("profiles")
+   .select("role,school_id,student_code,must_change_password,stream")
+   .eq("id",loginData.session.user.id)
+   .maybeSingle();
+  if(profileError)throw profileError;
+  if(profile?.role!=="student"||profile.school_id!=="CHELENQO"||profile.student_code!==studentId){
+   await db.auth.signOut();
+   throw Error("This login is not registered as a CHELENQO student account.");
+  }
+  const {data,error}=await db.rpc("get_verified_student_profile");
+  if(error)throw error;
+  const row=Array.isArray(data)?data[0]:data;
+  if(!row?.student_code){await db.auth.signOut();throw Error("Student account is not linked to a valid CHELENQO registration.");}
+  row.stream=profile.stream||"General";
+  showVerifiedStudent(row,profile.must_change_password?"First sign-in: enter the temporary password and set a personal password to continue.":"Student sign-in successful.",profile.must_change_password);
+ }catch(err){message("studentLoginMessage",err.message||"Student sign-in failed.");}
+ finally{btn.disabled=false;}
+});
+
+$("studentPasswordForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+
+ const currentPassword=$("currentStudentPassword").value;
+ const password=$("newStudentPassword").value.trim();
+ const confirmation=$("confirmStudentPassword").value.trim();
+
+ try{
+  if(!currentPassword)throw Error("Enter the temporary password provided by CHELENQO.");
+  if(password.length<10)throw Error("Choose a password with at least 10 characters.");
+  if(password!==confirmation)throw Error("The two new passwords do not match.");
+  if(!student?.student_code)throw Error("Student account information is missing. Sign in again.");
+
+  /*
+   * Supabase is configured to require the current password
+   * when a password is changed. The temporary password is
+   * supplied only for this authenticated password-change request.
+   */
+  const {error:updateError}=await db.auth.updateUser({
+   password,
+   current_password:currentPassword
+  });
+
+  if(updateError)throw updateError;
+
+  const {error:completeError}=await db.rpc("complete_student_password_setup");
+  if(completeError)throw completeError;
+
+  studentMustChangePassword=false;
+  studentCurrentPassword="";
+  $("studentPasswordForm").reset();
+  $("studentPasswordSetup").classList.add("hidden");
+  $("loadStudentExamsButton").classList.remove("hidden");
+
+  message("studentLoginMessage","Your personal password has been saved. Loading your available examinations…","success");
+  await loadStudentExams();
+
+ }catch(err){
+  console.error("Password setup error:",err);
+  message("studentPasswordMessage",err.message||"Could not save your password.");
+ }
+});
+
+$("loadStudentExamsButton").addEventListener("click",loadStudentExams);
+async function loadStudentExams(){
+ const box=$("studentExamList");box.textContent="Loading examinations…";
+ try{
+  const {data,error}=await db.from("exams").select("id,title,grade_level,duration_minutes,total_marks,subject_id")
+   .eq("is_published",true).eq("grade_level",Number(student.grade_level)).order("created_at",{ascending:false});
+  if(error)throw error;
+  if(!data?.length){box.textContent="No published examinations are available for your grade.";return;}
+  const ids=[...new Set(data.map(x=>x.subject_id).filter(Boolean))];
+  const {data:subs,error:se}=await db.from("subjects").select("id,subject_name").in("id",ids);if(se)throw se;
+  const names=Object.fromEntries((subs||[]).map(s=>[s.id,s.subject_name]));
+  const {data:attempts,error:ae}=await db.from("exam_attempts").select("exam_id,started_at,answers,status,submitted_at").in("exam_id",data.map(x=>x.id)).eq("status","in_progress");
+  if(ae)throw ae;
+  const activeByExam=Object.fromEntries((attempts||[]).map(a=>[a.exam_id,a]));
+  box.innerHTML="";
+  data.forEach(ex=>{
+   const item=document.createElement("div");item.className="item";
+   const title=document.createElement("strong");title.textContent=(names[ex.subject_id]||"Subject")+" — "+ex.title;
+   const details=document.createElement("p");details.className="muted";details.textContent=`${ex.duration_minutes} minutes | ${ex.total_marks} marks`;
+   const existing=activeByExam[ex.id];
+   const start=document.createElement("button");start.type="button";start.className="primary";start.textContent=existing?"Continue examination":"Start examination";
+   start.addEventListener("click",()=>startExam(ex));item.append(title,details,start);box.append(item);
+  });
+ }catch(err){box.textContent=err.message||"Could not load examinations.";}
+}
+async function startExam(ex){
+ try{
+  const {data:q,error:qe}=await db.from("exam_questions").select("id,question_text,options,marks,question_order").eq("exam_id",ex.id).order("question_order");
+  if(qe)throw qe;if(!q?.length)throw Error("This examination has no questions.");
+  const {data:aid,error:ae}=await db.rpc("start_student_exam",{p_exam_id:ex.id});if(ae)throw ae;
+  const {data:attempt,error:attemptError}=await db.from("exam_attempts").select("started_at,answers,status,submitted_at").eq("id",aid).single();
+  if(attemptError)throw attemptError;
+  if(attempt.submitted_at||attempt.status!=="in_progress")throw Error("This examination has already been submitted.");
+  attemptId=aid;activeExam=ex;questions=q;currentQuestion=0;autoSubmitStarted=false;
+  answers=attempt.answers&&typeof attempt.answers==="object"?{...attempt.answers}:{};
+  const localKey="chelenqo_exam_"+student.student_code+"_"+ex.id;
+  try{const local=JSON.parse(localStorage.getItem(localKey)||"{}");if(local.attemptId===aid&&local.answers&&typeof local.answers==="object")answers={...answers,...local.answers};}catch(e){}
+  answersDirty=Object.keys(answers).length>0;
+  examDeadlineMs=new Date(attempt.started_at).getTime()+Math.max(1,Number(ex.duration_minutes)*60)*1000;
+  secondsLeft=Math.max(0,Math.ceil((examDeadlineMs-Date.now())/1000));
+  $("examStudentLabel").textContent=student.full_name+" | Grade "+student.grade_level;
+  showPanel("examPanel");renderQuestion();updateTimer();clearInterval(timerHandle);clearTimeout(autoSubmitRetryHandle);
+  if(Date.now()>=examDeadlineMs){autoSubmitStarted=true;submitExam(true);return;}
+  if(answersDirty)saveExamAnswers();
+  timerHandle=setInterval(()=>{secondsLeft=Math.max(0,Math.ceil((examDeadlineMs-Date.now())/1000));updateTimer();if(secondsLeft<=0&&!autoSubmitStarted){autoSubmitStarted=true;clearInterval(timerHandle);submitExam(true);}},250);
+ }catch(err){alert(err.message||"Could not start examination.");}
+}
+async function saveExamAnswers(){
+ if(!attemptId||!activeExam||!answersDirty||autoSubmitStarted)return;
+ clearTimeout(answerSaveHandle);
+ try{
+  const {error}=await db.rpc("save_student_exam_answers",{p_attempt_id:attemptId,p_answers:answers});if(error)throw error;
+  answersDirty=false;try{localStorage.removeItem("chelenqo_exam_"+student.student_code+"_"+activeExam.id);}catch(e){}
+  message("examMessage","Answers saved automatically.","success");
+ }catch(err){
+  try{localStorage.setItem("chelenqo_exam_"+student.student_code+"_"+activeExam.id,JSON.stringify({attemptId,answers}));}catch(e){}
+  message("examMessage","Answer not yet synced. It is kept on this device and will retry when internet returns.","muted");
+ }
+}
+window.addEventListener("online",()=>{if(attemptId&&activeExam&&answersDirty&&!autoSubmitStarted)saveExamAnswers();});
+window.addEventListener("pagehide",()=>{if(attemptId&&activeExam&&answersDirty){try{localStorage.setItem("chelenqo_exam_"+student.student_code+"_"+activeExam.id,JSON.stringify({attemptId,answers}));}catch(e){}}});
+function updateTimer(){
+ const remaining=Math.max(0,Math.ceil((examDeadlineMs-Date.now())/1000));
+ secondsLeft=examDeadlineMs?remaining:Math.max(0,secondsLeft);
+ const m=Math.floor(secondsLeft/60),s=secondsLeft%60;
+ $("timer").textContent=String(m).padStart(2,"0")+":"+String(s).padStart(2,"0");
+}
+function renderQuestion(){
+ const q=questions[currentQuestion];$("questionNumber").textContent=`Question ${currentQuestion+1} of ${questions.length}`;
+ const answeredTotal=questions.filter(item=>answers[item.id]!==undefined&&answers[item.id]!==null&&String(answers[item.id]).trim()!=="").length;
+ $("answeredCount").textContent=`Answered: ${answeredTotal} / ${questions.length}`;$("questionText").textContent=q.question_text;
+ const box=$("options");box.innerHTML="";
+ q.options.forEach((opt,i)=>{
+  const label=document.createElement("label");label.className="option";
+  const radio=document.createElement("input");radio.type="radio";radio.name="answer";radio.checked=answers[q.id]===String.fromCharCode(65+i);
+  radio.addEventListener("change",()=>{answers[q.id]=String.fromCharCode(65+i);answersDirty=true;try{localStorage.setItem("chelenqo_exam_"+student.student_code+"_"+activeExam.id,JSON.stringify({attemptId,answers}));}catch(e){}renderQuestion();clearTimeout(answerSaveHandle);answerSaveHandle=setTimeout(saveExamAnswers,350);});
+  label.append(radio,document.createTextNode(`${String.fromCharCode(65+i)}. ${opt}`));box.append(label);
+ });
+ $("previousBtn").disabled=currentQuestion===0;$("nextBtn").disabled=currentQuestion===questions.length-1;
+}
+function showAnswerReview(){
+ const answered=questions.map((q,i)=>({q,i})).filter(x=>answers[x.q.id]!==undefined&&answers[x.q.id]!==null&&String(answers[x.q.id]).trim()!=="");
+ const unanswered=questions.map((q,i)=>({q,i})).filter(x=>!(answers[x.q.id]!==undefined&&answers[x.q.id]!==null&&String(answers[x.q.id]).trim()!==""));
+ $("reviewAnsweredCount").textContent=`Answered: ${answered.length} of ${questions.length}`;
+ $("reviewUnansweredCount").textContent=`Unanswered: ${unanswered.length}`;
+ const fill=(id,items,kind)=>{const box=$(id);box.innerHTML="";if(!items.length){const note=document.createElement("p");note.textContent="None";box.append(note);return;}items.forEach(({i})=>{const b=document.createElement("button");b.type="button";b.className=kind;b.textContent=String(i+1);b.setAttribute("aria-label",`Go to question ${i+1}`);b.addEventListener("click",()=>{currentQuestion=i;showQuestionWorkspace();renderQuestion();});box.append(b);});};
+ fill("reviewAnsweredList",answered,"answered");
+ fill("reviewUnansweredList",unanswered,"unanswered");
+ $("questionWorkspace").classList.add("hidden");$("reviewPanel").classList.remove("hidden");
+}
+function showQuestionWorkspace(){$("reviewPanel").classList.add("hidden");$("questionWorkspace").classList.remove("hidden");}
+$("previousBtn").addEventListener("click",()=>{if(currentQuestion>0){currentQuestion--;renderQuestion();}});
+$("nextBtn").addEventListener("click",()=>{if(currentQuestion<questions.length-1){currentQuestion++;renderQuestion();}});
+$("submitBtn").addEventListener("click",()=>{showAnswerReview();if(answersDirty)saveExamAnswers();});
+$("backToQuestionsBtn").addEventListener("click",showQuestionWorkspace);
+$("confirmSubmitBtn").addEventListener("click",()=>submitExam(false));
+function scheduleAutoSubmitRetry(){
+ clearTimeout(autoSubmitRetryHandle);
+ if(!autoSubmitStarted||!attemptId||!activeExam)return;
+ autoSubmitRetryHandle=setTimeout(()=>{if(autoSubmitStarted&&attemptId&&activeExam)submitExam(true);},5000);
+}
+window.addEventListener("online",()=>{
+ if(autoSubmitStarted&&attemptId&&activeExam)submitExam(true);
+});
+async function submitExam(expired){
+ if(!attemptId||!activeExam||submitInFlight)return;
+ if(!expired&&!confirm("Submit your examination now? You cannot try again."))return;
+ if(expired)autoSubmitStarted=true;
+ submitInFlight=true;
+ $("submitBtn").disabled=true;clearInterval(timerHandle);
+ message("examMessage",expired?"Time is over. Submitting your answers automatically…":"Submitting answers…","muted");
+ try{
+  if(!expired&&answersDirty){const saved=await db.rpc("save_student_exam_answers",{p_attempt_id:attemptId,p_answers:answers});if(saved.error)throw saved.error;answersDirty=false;}
+  const {data:score,error}=await db.rpc("submit_exam_answers",{p_attempt_id:attemptId,p_answers:answers});if(error)throw error;
+  clearTimeout(autoSubmitRetryHandle);
+  $("resultStudent").textContent=`Student: ${student.full_name} | ${student.student_code}`;
+  $("resultExamLabel").textContent=activeExam.title;
+  $("resultScore").textContent=`Score: ${score} / ${activeExam.total_marks}`;
+  $("resultMessage").textContent=expired?"Time expired. Your answers were automatically submitted.":"Your examination was submitted and graded by the database.";
+  showPanel("resultPanel");
+ }catch(err){
+  message("examMessage",expired?"Time is over. Automatic submission will retry when the internet is available. Keep this page open.":(err.message||"Submission failed. Keep this page open and try again."));
+  if(expired)scheduleAutoSubmitRetry();
+  else $("submitBtn").disabled=false;
+ }finally{
+  submitInFlight=false;
+ }
+}
+$("returnStudent").addEventListener("click",()=>{clearTimeout(autoSubmitRetryHandle);clearTimeout(answerSaveHandle);attemptId=null;activeExam=null;examDeadlineMs=0;autoSubmitStarted=false;submitInFlight=false;answersDirty=false;$("submitBtn").disabled=false;showPanel("studentPanel");});
+$("studentLogoutButton").addEventListener("click",async()=>{
+ clearInterval(timerHandle);examDeadlineMs=0;autoSubmitStarted=false;await db.auth.signOut();student=null;
+ studentCurrentPassword="";$("studentLoginForm").reset();$("studentLoginForm").classList.remove("hidden");$("studentVerifiedPanel").classList.add("hidden");
+ $("studentExamList").innerHTML="";message("studentLoginMessage","Signed out.","muted");showPanel("studentPanel");
+});
+
+$("loginForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ $("loginButton").disabled=true;
+
+ try{
+  // Keep the administrator/teacher form visible throughout authentication.
+  showPanel("loginPanel");
+
+  if(!staffCaptchaToken){
+   waitForTurnstile("staff");
+   throw Error("Complete the Cloudflare security verification before staff sign-in. If the verification box is not visible, tap Retry security check or refresh the page.");
+  }
+
+  const email=$("loginEmail").value.trim();
+  const password=$("loginPassword").value;
+  const {error}=await db.auth.signInWithPassword({
+   email,
+   password,
+   options:{captchaToken:staffCaptchaToken}
+  });
+
+  resetCaptcha("staff");
+
+  if(error){
+   const code=String(error.code||"");
+   const msg=String(error.message||"");
+   if(code.includes("captcha")||msg.toLowerCase().includes("captcha")||msg.toLowerCase().includes("turnstile")){
+    throw Error("Cloudflare verification was rejected. Refresh the page and complete the verification again.");
+   }
+   throw error;
+  }
+
+  // Verify the authenticated user's CHELENQO staff profile before opening
+  // the dashboard. Do not redirect to the student login on failure.
+  const allowed=await refreshAdmin();
+  if(!allowed){
+   await db.auth.signOut();
+   setAdmin(false);
+   showPanel("loginPanel");
+   throw Error("The email/password is valid, but this account is not registered as an authorized CHELENQO teacher or administrator.");
+  }
+
+  $("loginForm").reset();
+  await loadSubjects();
+  await renderExamList();
+  showPanel("teacherPanel");
+  message("loginMessage","Administrator sign-in successful.","success");
+
+ }catch(err){
+  showPanel("loginPanel");
+  message("loginMessage",err.message||"Staff sign-in failed.");
+ }finally{
+  $("loginButton").disabled=false;
+ }
+});
+async function loadSubjects(){
+ if(currentRole==="admin"){
+  const {data,error}=await db.from("subjects").select("id,subject_name,grade_level").order("grade_level").order("subject_name");if(error)throw error;
+  currentSubjects=data||[];
+ }else if(currentRole==="teacher"){
+  const {data:assignments,error}=await db.from("teacher_subject_assignments").select("subject_id");if(error)throw error;
+  const ids=(assignments||[]).map(a=>a.subject_id);
+  if(!ids.length){currentSubjects=[];}else{
+   const {data,error:subjectError}=await db.from("subjects").select("id,subject_name,grade_level").in("id",ids).order("grade_level").order("subject_name");
+   if(subjectError)throw subjectError;currentSubjects=data||[];
+  }
+ }
+ const grade=$("examGrade");grade.innerHTML='<option value="">Select grade</option>';
+ [...new Set(currentSubjects.map(s=>String(s.grade_level)))].sort().forEach(g=>{const o=document.createElement("option");o.value=g;o.textContent=g;grade.append(o);});
+ if(currentSubjects.length&&new Set(currentSubjects.map(s=>s.grade_level)).size===1){grade.value=String(currentSubjects[0].grade_level);}
+ fillSubjectOptions();
+ if(currentRole==="teacher"&&!currentSubjects.length)message("teacherMessage","No subjects have been assigned to this teacher yet.");
+ if(currentRole==="teacher")loadTeacherResultFilters();
+}
+function fillSubjectOptions(){
+ const grade=$("examGrade").value;const sel=$("examSubject");sel.innerHTML='<option value="">Select subject</option>';
+ currentSubjects.filter(s=>String(s.grade_level)===grade).forEach(s=>{const o=document.createElement("option");o.value=s.id;o.textContent=s.subject_name;sel.append(o);});
+}
+$("examGrade").addEventListener("change",fillSubjectOptions);
+
+
+async function loadTeacherAssignments(){
+ if(currentRole!=="admin")throw Error("Administrator sign-in required.");
+ const [teachersResult,subjectsResult,assignmentsResult]=await Promise.all([
+  db.from("profiles").select("id,full_name,grade_level,section,stream").eq("role","teacher").eq("school_id",REQUIRED_SCHOOL_ID).order("full_name"),
+  db.from("subjects").select("id,subject_name,grade_level").order("grade_level").order("subject_name"),
+  db.from("teacher_subject_assignments").select("id,teacher_id,subject_id,created_at").order("created_at",{ascending:false})
+ ]);
+ if(teachersResult.error)throw teachersResult.error;
+ if(subjectsResult.error)throw subjectsResult.error;
+ if(assignmentsResult.error)throw assignmentsResult.error;
+ const teachers=teachersResult.data||[], subjects=subjectsResult.data||[], assignments=assignmentsResult.data||[];
+ const teacherSelect=$("assignmentTeacher"), subjectSelect=$("assignmentSubject");
+ teacherSelect.innerHTML='<option value="">Select teacher</option>';
+ teachers.forEach(t=>{
+  const o=document.createElement("option");
+  o.value=t.id;
+  o.textContent=(t.full_name||"Unnamed teacher")+" — Grade "+(t.grade_level||"")+" "+(t.section||"");
+  teacherSelect.append(o);
+ });
+ subjectSelect.innerHTML='<option value="">Select subject</option>';
+ subjects.forEach(s=>{
+  const o=document.createElement("option");
+  o.value=s.id;
+  o.textContent="Grade "+s.grade_level+" — "+s.subject_name;
+  subjectSelect.append(o);
+ });
+ const teacherMap=Object.fromEntries(teachers.map(t=>[t.id,t]));
+ const subjectMap=Object.fromEntries(subjects.map(s=>[s.id,s]));
+ const box=$("teacherAssignmentsList");
+ box.innerHTML="";
+ if(!assignments.length){
+  box.innerHTML='<p class="muted">No teacher subject assignments have been created yet.</p>';
+  return;
+ }
+ assignments.forEach(a=>{
+  const item=document.createElement("div");item.className="item";
+  const t=teacherMap[a.teacher_id], s=subjectMap[a.subject_id];
+  const label=document.createElement("strong");
+  label.textContent=(t?.full_name||"Unknown teacher")+" — Grade "+(s?.grade_level||"")+" "+(s?.subject_name||"Unknown subject");
+  const remove=document.createElement("button");
+  remove.type="button";remove.className="danger";remove.textContent="Remove";
+  remove.addEventListener("click",async()=>{
+   if(!confirm("Remove this teacher's subject assignment?"))return;
+   remove.disabled=true;
+   try{
+    const {error}=await db.from("teacher_subject_assignments").delete().eq("id",a.id);
+    if(error)throw error;
+    message("assignmentMessage","Assignment removed.","success");
+    await loadTeacherAssignments();
+   }catch(err){
+    remove.disabled=false;
+    message("assignmentMessage",err.message||"Could not remove assignment.");
+   }
+  });
+  item.append(label,remove);
+  box.append(item);
+ });
+}
+async function assignTeacherToSubject(){
+ try{
+  if(currentRole!=="admin"||!await refreshAdmin())throw Error("Administrator sign-in required.");
+  const teacherId=$("assignmentTeacher").value, subjectId=$("assignmentSubject").value;
+  if(!teacherId||!subjectId)throw Error("Select both a teacher and a subject.");
+  const {data:existing,error:checkError}=await db.from("teacher_subject_assignments").select("id").eq("teacher_id",teacherId).eq("subject_id",subjectId).maybeSingle();
+  if(checkError)throw checkError;
+  if(existing)throw Error("This teacher is already assigned to this subject.");
+  const {data:{user}}=await db.auth.getUser();
+  const {error}=await db.from("teacher_subject_assignments").insert({
+   teacher_id:teacherId,subject_id:subjectId,assigned_by:user?.id||null
+  });
+  if(error)throw error;
+  message("assignmentMessage","Teacher assigned successfully. The teacher can now prepare examinations for this subject.","success");
+  $("assignmentTeacher").value="";
+  $("assignmentSubject").value="";
+  await loadTeacherAssignments();
+ }catch(err){
+  message("assignmentMessage",err.message||"Could not assign teacher to subject.");
+ }
+}
+$("assignTeacherButton").addEventListener("click",assignTeacherToSubject);
+$("refreshAssignmentsButton").addEventListener("click",async()=>{
+ try{await loadTeacherAssignments();message("assignmentMessage","Teacher assignments refreshed.","success");}
+ catch(err){message("assignmentMessage",err.message||"Could not load teacher assignments.");}
+});
+function parseWordExamText(source){
+ const lines=source.replace(/\r/g,"").split("\n").map(x=>x.trim()).filter(Boolean);
+ const qs=[];const answerKey={};let current=null,readingAnswers=false;
+ for(const line of lines){
+  const keyMatch=line.match(/^(?:answer\s*key|answers)\s*:?\s*$/i);
+  if(keyMatch){readingAnswers=true;continue;}
+  if(readingAnswers){
+   const pairs=[...line.matchAll(/(?:^|[\s,;])(?:Q\s*)?(\d{1,3})\s*[.)\-:]?\s*([A-F])(?:\b|$)/gi)];
+   for(const m of pairs)answerKey[Number(m[1])]=m[2].toUpperCase();
+   continue;
+  }
+  const qMatch=line.match(/^(?:Q\s*)?(\d{1,3})\s*[.)]\s*(.+)$/i);
+  if(qMatch){
+   if(current)qs.push(current);
+   current={number:Number(qMatch[1]),question:qMatch[2].trim(),options:[]};continue;
+  }
+  const optMatch=line.match(/^([A-F])\s*[).:-]\s*(.+)$/i);
+  if(optMatch&&current){current.options.push({letter:optMatch[1].toUpperCase(),text:optMatch[2].trim()});continue;}
+  if(current&&!current.options.length)current.question+=" "+line;
+  else if(current&&current.options.length)current.options[current.options.length-1].text+=" "+line;
+ }
+ if(current)qs.push(current);
+ if(!qs.length)throw Error("No numbered questions found. Use format: 1. Question text, A) option, B) option, and so on.");
+ const output=qs.map(q=>{
+  const opts=q.options.sort((a,b)=>a.letter.localeCompare(b.letter));
+  if(opts.length<2)throw Error("Question "+q.number+" has fewer than two options.");
+  const correct=answerKey[q.number];
+  if(!correct)throw Error("Missing answer key entry for question "+q.number+". Add an Answer Key section such as: 1. B, 2. D.");
+  const index=opts.findIndex(o=>o.letter===correct);
+  if(index<0)throw Error("Answer "+correct+" does not match an option in question "+q.number+".");
+  return {question:q.question,options:opts.map(o=>o.text),answer:index,marks:1};
+ });
+ return output;
+}
+$("importWordButton").addEventListener("click",async()=>{
+ const file=$("wordExamFile").files?.[0];
+ try{
+  if(!file)throw Error("Choose a .docx file first.");
+  if(!file.name.toLowerCase().endsWith(".docx"))throw Error("Please upload a Microsoft Word .docx file.");
+  if(!window.mammoth)throw Error("The Word reader did not load. Refresh the page and try again.");
+  $("importWordButton").disabled=true;
+  message("wordImportMessage","Reading Word document…","muted");
+  const buffer=await file.arrayBuffer();
+  const result=await window.mammoth.extractRawText({arrayBuffer:buffer});
+  const parsed=parseWordExamText(result.value);
+  $("questionsJson").value=JSON.stringify(parsed,null,2);
+  message("wordImportMessage",parsed.length+" questions imported into the editor. Review every question and answer before creating the exam.","success");
+ }catch(err){message("wordImportMessage",err.message||"Could not import this Word document.");}
+ finally{$("importWordButton").disabled=false;}
+});
+
+$("downloadStudentTemplateButton").addEventListener("click",()=>{
+ if(!window.XLSX){message("studentExcelMessage","Excel library did not load. Refresh the page and try again.");return;}
+ const rows=[{"Student Name":"Hana Bekele","Grade":12,"Section":"A","Stream":"Natural Science","Age":18,"Sex":"Female"},{"Student Name":"Abdi Mohammed","Grade":9,"Section":"B","Stream":"General","Age":15,"Sex":"Male"}];
+ const ws=XLSX.utils.json_to_sheet(rows,{header:["Student Name","Grade","Section","Stream","Age","Sex"]});
+ ws["!cols"]=[{wch:26},{wch:10},{wch:12},{wch:20},{wch:10},{wch:20}];
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Students");
+ XLSX.writeFile(wb,"CHELENQO-STUDENT-TEMPLATE.xlsx");
+});
+$("importStudentExcelButton").addEventListener("click",async()=>{
+ const file=$("studentExcelFile").files?.[0];
+ try{
+  if(!file)throw Error("Choose an Excel file first.");
+  if(!/\.xlsx?$/i.test(file.name))throw Error("Please choose an .xlsx or .xls Excel file.");
+  if(!window.XLSX)throw Error("Excel reader did not load. Refresh the page and try again.");
+  $("importStudentExcelButton").disabled=true;
+  message("studentExcelMessage","Reading Excel workbook…","muted");
+  const bytes=await file.arrayBuffer();
+  const workbook=XLSX.read(bytes,{type:"array"});
+  const sheet=workbook.Sheets[workbook.SheetNames[0]];
+  if(!sheet)throw Error("The workbook has no worksheet.");
+  const data=XLSX.utils.sheet_to_json(sheet,{defval:"",raw:false});
+  if(!data.length)throw Error("The first worksheet contains no student rows.");
+  if(data.length>100)throw Error("Upload no more than 100 students at a time.");
+  const normalize=v=>String(v??"").trim().toLowerCase().replace(/[ _-]+/g,"");
+  const rows=data.map((r,index)=>{
+   const cells={};for(const [k,v] of Object.entries(r))cells[normalize(k)]=String(v??"").trim();
+   const name=cells.studentname||cells.fullname||cells.name;
+   const grade=cells.grade||cells.gradelevel;
+   const section=cells.section;
+   const stream=cells.stream;
+   if(!name||!grade||!section||!stream)throw Error("Row "+(index+2)+" must contain Student Name, Grade, Section and Stream.");
+   return {name,grade:String(Number(grade)),section,stream};
+  });
+  $("studentBatchInput").value=rows
+  .map(r=>[r.name,r.grade,r.stream,r.section].join(" | "))
+  .join("\n");
+  message("studentExcelMessage",rows.length+" student row(s) imported. Review the list below, then select Generate student IDs and temporary passwords.","success");
+ }catch(err){message("studentExcelMessage",err.message||"Could not import the Excel file.");}
+ finally{$("importStudentExcelButton").disabled=false;}
+});
+$("createStudentAccountsButton").addEventListener("click",async()=>{
+ const button=$("createStudentAccountsButton");
+ if(currentRole!=="admin"||!await refreshAdmin()){
+  message("studentAccountsMessage","Administrator sign-in required.");return;
+ }
+ const lines=$("studentBatchInput").value
+  .split(/\r?\n/)
+  .map(x=>x.trim())
+  .filter(Boolean);
+ if(!lines.length){message("studentAccountsMessage","Enter at least one student.");return;}
+ if(lines.length>100){message("studentAccountsMessage","Create no more than 100 student accounts in one batch.");return;}
+ const rows=[];
+ for(let i=0;i<lines.length;i++){
+  const parts=lines[i].split("|").map(x=>x.trim());
+  if(![4,6].includes(parts.length)||!parts[0]||!["9","10","11","12"].includes(parts[1])||!parts[2]||!parts[3]){
+   message("studentAccountsMessage","Line "+(i+1)+" is invalid. Use: Full Name | Grade | Stream | Section | Age | Sex. Age and Sex may be blank.");return;
+  }
+  const age=parts.length===6&&parts[4]!==""?Number(parts[4]):null;
+  const sex=parts.length===6&&parts[5]!==""?parts[5]:null;
+  if(age!==null&&(!Number.isInteger(age)||age<10||age>30)){message("studentAccountsMessage","Line "+(i+1)+" has an invalid age. Use 10–30.");return;}
+  if(sex!==null&&!["Female","Male","Prefer not to say"].includes(sex)){message("studentAccountsMessage","Line "+(i+1)+" has an invalid sex.");return;}
+  const grade=Number(parts[1]);
+  const allowedStreams=grade<=10?["General"]:["Natural Science","Social Science"];
+  if(!allowedStreams.includes(parts[2])){
+   message("studentAccountsMessage","Line "+(i+1)+" has an invalid stream. Grades 9–10 use General; Grades 11–12 use Natural Science or Social Science.");return;
+  }
+  rows.push({full_name:parts[0],grade_level:grade,stream:parts[2],section:parts[3],age,sex});
+ }
+ if(!confirm("Create "+rows.length+" CHELENQO student accounts?"))return;
+ button.disabled=true;
+ try{
+  const {data,error}=await db.functions.invoke("create-student-accounts",{body:{rows}});
+  if(error)throw error;
+  if(!data?.success||!Array.isArray(data.credentials)||data.credentials.length!==rows.length){
+   throw Error(data?.error||"Student account creation did not complete.");
+  }
+  generatedStudentAccounts=data.credentials;
+  const headers=["Student ID","Full Name","Grade","Stream","Section","Age","Sex","Temporary Password"];
+  $("studentAccountsOutput").value=[
+  headers.join("\t"),
+  ...generatedStudentAccounts.map(r=>[
+    r.student_id,
+    r.full_name,
+    r.grade_level,
+    r.stream || "General",
+    r.section,
+    r.age ?? "",
+    r.sex ?? "",
+    r.temporary_password
+  ].map(v=>String(v).replaceAll("\t"," ")).join("\t"))
+].join("\n");
+  $("studentAccountsPanel").classList.remove("hidden");
+  $("studentBatchInput").value="";
+  message("studentAccountsMessage",generatedStudentAccounts.length+" student accounts created. Save the credential list securely now.","success");
+ }catch(err){message("studentAccountsMessage",err.message||"Could not create student accounts.");}
+ finally{button.disabled=false;}
+});
+$("copyStudentAccountsButton").addEventListener("click",async()=>{
+ try{
+  await navigator.clipboard.writeText($("studentAccountsOutput").value);
+  message("studentAccountsMessage","Credentials copied. Keep the list private and distribute each student's details separately.","success");
+ }catch(err){
+  $("studentAccountsOutput").select();
+  message("studentAccountsMessage","Credential list selected. Use Copy on your device and keep it private.","muted");
+ }
+});
+$("downloadStudentAccountsButton").addEventListener("click",()=>{
+ if(!generatedStudentAccounts.length)return;
+ if(!window.XLSX){message("studentAccountsMessage","Excel library did not load. Copy the credentials list instead.");return;}
+ const rows=generatedStudentAccounts.map(r=>({
+  "Student ID":r.student_id,"Student Name":r.full_name,"Grade":r.grade_level,
+  "Section":r.section,"Stream":r.stream||"General","Age":r.age??"","Sex":r.sex??"","Temporary Password":r.temporary_password
+ }));
+ const ws=XLSX.utils.json_to_sheet(rows);
+ ws["!cols"]=[{wch:18},{wch:26},{wch:10},{wch:12},{wch:20},{wch:10},{wch:20},{wch:22}];
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Student Credentials");
+ XLSX.writeFile(wb,"CHELENQO-STUDENT-CREDENTIALS.xlsx");
+});
+
+$("examForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ if(!await refreshAdmin()||!["admin","teacher"].includes(currentRole)){message("teacherMessage","Authorized teacher or administrator sign-in required.");return;}
+ let raw;
+ try{raw=JSON.parse($("questionsJson").value);}catch(err){message("teacherMessage","Invalid JSON: "+err.message);return;}
+ if(!Array.isArray(raw)||!raw.length){message("teacherMessage","Add at least one question.");return;}
+ const valid=raw.every(q=>q&&typeof q.question==="string"&&q.question.trim()&&Array.isArray(q.options)&&q.options.length>=2&&q.options.length<=6&&q.options.every(x=>typeof x==="string"&&x.trim())&&Number.isInteger(q.answer)&&q.answer>=0&&q.answer<q.options.length);
+ if(!valid){message("teacherMessage","Each question needs text, 2–6 options and a valid zero-based answer index.");return;}
+ const payload=raw.map(q=>({question_text:q.question.trim(),options:q.options,correct_option:q.answer,marks:Number.isInteger(q.marks)&&q.marks>0?q.marks:1,explanation:q.explanation||null}));
+ try{
+  const {data:id,error}=await db.rpc("create_teacher_exam_v2",{p_title:$("examTitle").value.trim(),p_grade_level:Number($("examGrade").value),p_subject_id:$("examSubject").value,p_duration_minutes:Number($("examDuration").value),p_semester:$("examSemester").value,p_academic_year:$("examAcademicYear").value.trim(),p_questions:payload});
+  if(error)throw error;message("teacherMessage","Examination created as unpublished. Review and publish it below.","success");
+  $("examForm").reset();fillSubjectOptions();await renderExamList();
+ }catch(err){message("teacherMessage",err.message||"Exam creation failed.");}
+});
+async function loadStudentManagementRoster(){
+ const box=$("studentManagementList");
+ box.textContent="Loading student roster…";
+ try{
+  if(currentRole!=="admin"||!await refreshAdmin())throw Error("Administrator sign-in required.");
+  const {data,error}=await db.from("profiles")
+   .select("id,student_code,full_name,grade_level,stream,section,age,sex,must_change_password,role")
+   .eq("school_id",REQUIRED_SCHOOL_ID)
+   .eq("role","student")
+   .order("student_code",{ascending:true});
+  if(error)throw error;
+  const term=$("studentManagementSearch").value.trim().toLowerCase();
+  const students=(data||[]).filter(s=>{
+   if(!term)return true;
+   return String(s.student_code||"").toLowerCase().includes(term)
+     ||String(s.full_name||"").toLowerCase().includes(term);
+  });
+  box.innerHTML="";
+  if(!students.length){
+   box.textContent=term?"No student accounts match your search.":"No CHELENQO student accounts found.";
+   return;
+  }
+  const table=document.createElement("table");
+  table.style.width="100%";
+  table.style.borderCollapse="collapse";
+  table.style.marginTop="12px";
+  const headers=["Student ID","Student Name","Grade","Stream","Section","Age","Sex","Password Status","Action"];
+  const thead=document.createElement("thead");
+  const hr=document.createElement("tr");
+  headers.forEach(h=>{
+   const th=document.createElement("th");
+   th.textContent=h;
+   th.style.padding="8px";
+   th.style.borderBottom="2px solid #cbd5e1";
+   th.style.textAlign="left";
+   hr.append(th);
+  });
+  thead.append(hr);table.append(thead);
+  const tbody=document.createElement("tbody");
+  students.forEach(s=>{
+   const tr=document.createElement("tr");
+   const values=[s.student_code||"—",s.full_name||"—",s.grade_level||"—",s.stream||"General",s.section||"—",s.age??"—",s.sex||"—",s.must_change_password?"Temporary password required":"Personal password set"];
+   values.forEach(v=>{
+    const td=document.createElement("td");
+    td.textContent=String(v);
+    td.style.padding="8px";
+    td.style.borderBottom="1px solid #e2e8f0";
+    tr.append(td);
+   });
+   const actionTd=document.createElement("td");
+   actionTd.style.padding="8px";
+   actionTd.style.borderBottom="1px solid #e2e8f0";
+   const editBtn=document.createElement("button");
+   editBtn.type="button";
+   editBtn.className="secondary";
+   editBtn.textContent="Edit age/sex";
+   editBtn.addEventListener("click",async()=>{
+    const ageInput=prompt("Age (10–30). Leave blank to clear:",s.age==null?"":String(s.age));
+    if(ageInput===null)return;
+    const sexInput=prompt("Sex: Female, Male, or Prefer not to say. Leave blank to clear:",s.sex||"");
+    if(sexInput===null)return;
+    const age=ageInput.trim()===""?null:Number(ageInput.trim());
+    const sex=sexInput.trim()===""?null:sexInput.trim();
+    if(age!==null&&(!Number.isInteger(age)||age<10||age>30)){message("studentManagementMessage","Age must be a whole number from 10 to 30.");return;}
+    if(sex!==null&&!["Female","Male","Prefer not to say"].includes(sex)){message("studentManagementMessage","Sex must be Female, Male, or Prefer not to say.");return;}
+    try{
+      if(currentRole!=="admin"||!await refreshAdmin())throw Error("Administrator sign-in required.");
+      const {error}=await db.rpc("admin_update_student_demographics",{p_student_id:s.id,p_age:age,p_sex:sex});
+      if(error)throw error;
+      s.age=age;s.sex=sex;
+      tr.children[5].textContent=age??"—";
+      tr.children[6].textContent=sex||"—";
+      message("studentManagementMessage","Age and sex updated for "+(s.student_code||"student")+".","success");
+    }catch(err){message("studentManagementMessage",err.message||"Could not update age and sex.");}
+   });
+   actionTd.append(editBtn);
+   const resetBtn=document.createElement("button");
+   resetBtn.type="button";
+   resetBtn.className="danger";
+   resetBtn.textContent="Reset password";
+   resetBtn.addEventListener("click",async()=>{
+    if(!confirm("Reset the password for "+(s.full_name||s.student_code)+"?\n\nA new temporary password will be generated. The student must use it to sign in and then choose a new personal password."))return;
+    resetBtn.disabled=true;
+    message("studentManagementMessage","Resetting password for "+(s.student_code||"student")+"…","muted");
+    try{
+     if(currentRole!=="admin"||!await refreshAdmin())throw Error("Administrator sign-in required.");
+     const {data,error}=await db.functions.invoke("reset-student-password",{body:{student_code:s.student_code}});
+     if(error)throw error;
+     if(!data?.success||!data?.temporary_password)throw Error(data?.error||"Password reset did not complete.");
+     const safe=document.createElement("div");
+     safe.className="success";
+     const title=document.createElement("b");
+     title.textContent="Temporary password generated";
+     const p1=document.createElement("p");
+     p1.textContent="Student: "+(data.full_name||s.full_name||"")+" ("+(data.student_code||s.student_code||"")+")";
+     const p2=document.createElement("p");
+     p2.innerHTML="<b>Temporary password:</b> <code></code>";
+     p2.querySelector("code").textContent=data.temporary_password;
+     const p3=document.createElement("p");
+     p3.className="muted";
+     p3.textContent="Give this password to the student privately. It will not be shown again after this message is cleared or the page is refreshed.";
+     const closeBtn=document.createElement("button");
+     closeBtn.type="button";
+     closeBtn.className="secondary";
+     closeBtn.textContent="Hide temporary password";
+     closeBtn.onclick=()=>safe.remove();
+     safe.append(title,p1,p2,p3,closeBtn);
+     box.prepend(safe);
+     message("studentManagementMessage","Password reset completed for "+(s.student_code||"student")+".","success");
+     s.must_change_password=true;
+     tr.children[7].textContent="Temporary password required";
+    }catch(err){
+     message("studentManagementMessage",err.message||"Could not reset the student's password.","error");
+    }finally{resetBtn.disabled=false;}
+   });
+   actionTd.append(resetBtn);
+   const transcriptBtn=document.createElement("button");
+   transcriptBtn.type="button";
+   transcriptBtn.className="secondary";
+   transcriptBtn.textContent="Generate Transcript";
+   transcriptBtn.addEventListener("click",()=>generateStudentTranscript(s));
+   actionTd.append(transcriptBtn);
+   tr.append(actionTd);tbody.append(tr);
+  });
+  table.append(tbody);box.append(table);
+  message("studentManagementMessage",students.length+" student account(s) shown.","muted");
+ }catch(err){
+  box.textContent="";
+  message("studentManagementMessage",err.message||"Could not load the student roster.","error");
+ }
+}
+async function generateStudentTranscript(student){
+ try{
+  if(currentRole!=="admin"||!await refreshAdmin())throw Error("Administrator sign-in required.");
+  const panel=$("transcriptPanel");
+  panel.classList.remove("hidden");
+  panel.scrollIntoView({behavior:"smooth",block:"start"});
+  $("transcriptMessage").textContent="Loading approved results…";
+  $("transcriptPreview").textContent="";
+  $("transcriptStudentMeta").textContent=(student.full_name||"Student")+" | "+(student.student_code||"")+" | Grade "+(student.grade_level||"")+" | "+(student.stream||"General")+" | Section "+(student.section||"");
+  const {data,error}=await db.rpc("get_admin_student_results_v2",{p_grade_level:null,p_section:null,p_stream:null,p_subject_id:null,p_exam_id:null});
+  if(error)throw error;
+  const rows=(data||[]).filter(r=>String(r.student_id)===String(student.id));
+  if(!rows.length){
+    $("transcriptPreview").innerHTML='<div class="notice">No submitted or graded examination results are available for this student yet.</div>';
+    $("transcriptMessage").textContent="";
+    return;
+  }
+  const groups=new Map();
+  for(const r of rows){
+   const key=[r.academic_year||"Academic year not set",r.grade_level||student.grade_level||"",r.subject_id||r.subject_name||"subject"].join("|");
+   if(!groups.has(key))groups.set(key,{academic_year:r.academic_year||"Academic year not set",grade_level:r.grade_level||student.grade_level,subject_name:r.subject_name||"Subject",semesterI:[],semesterII:[],other:[]});
+   const g=groups.get(key);
+   const entry={score:Number(r.score)||0,total:Number(r.total_marks)||0};
+   if(r.semester==="Semester I")g.semesterI.push(entry);else if(r.semester==="Semester II")g.semesterII.push(entry);else g.other.push(entry);
+  }
+  const avg=list=>{if(!list.length)return null;const total=list.reduce((a,x)=>a+x.total,0),score=list.reduce((a,x)=>a+x.score,0);return total?Number(((score/total)*100).toFixed(2)):null;};
+  const letter=p=>p==null?"—":p>=90?"A+":p>=80?"A":p>=70?"B":p>=60?"C":p>=50?"D":"F";
+  const grouped=[...groups.values()].sort((a,b)=>String(a.academic_year).localeCompare(String(b.academic_year))||Number(a.grade_level)-Number(b.grade_level)||String(a.subject_name).localeCompare(String(b.subject_name)));
+  const finalRows=grouped.map(g=>{
+   const s1=avg(g.semesterI),s2=avg(g.semesterII);let final=null;
+   if(s1!==null&&s2!==null)final=Number(((s1+s2)/2).toFixed(2));else if(s1!==null)final=s1;else if(s2!==null)final=s2;else final=avg(g.other);
+   return {...g,s1,s2,final};
+  });
+  const overallVals=finalRows.filter(x=>x.final!==null).map(x=>x.final);
+  const overall=overallVals.length?Number((overallVals.reduce((a,b)=>a+b,0)/overallVals.length).toFixed(2)):null;
+  const ref="CHELENQO-TR-"+String(student.student_code||"STUDENT").replace(/[^A-Za-z0-9-]/g,"-")+"-"+new Date().toISOString().slice(0,10).replace(/-/g,"");
+  const esc=v=>String(v??"").replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[m]));
+  const rowsHtml=finalRows.map(x=>"<tr><td>"+esc(x.academic_year)+"</td><td>"+esc(x.grade_level)+"</td><td>"+esc(x.subject_name)+"</td><td>"+(x.s1==null?"—":x.s1.toFixed(2)+"%")+"<br>"+letter(x.s1)+"</td><td>"+(x.s2==null?"—":x.s2.toFixed(2)+"%")+"<br>"+letter(x.s2)+"</td><td>"+(x.final==null?"—":x.final.toFixed(2)+"%")+"<br>"+letter(x.final)+"</td></tr>").join("");
+  $("transcriptPreview").innerHTML="<div id='transcriptDocument' style='border:1px solid #cbd5e1;padding:22px;background:white'><div style='text-align:center'><h2 style='margin:0'>CHELENQO SECONDARY SCHOOL</h2><h3 style='margin:6px 0'>OFFICIAL STUDENT TRANSCRIPT</h3><p style='margin:4px'>Academic Record — Grades 9–12</p></div><hr><div class='grid'><div><b>Student Name:</b> "+esc(student.full_name)+"</div><div><b>Student ID:</b> "+esc(student.student_code)+"</div><div><b>Grade:</b> "+esc(student.grade_level)+"</div><div><b>Stream:</b> "+esc(student.stream||"General")+"</div><div><b>Section:</b> "+esc(student.section||"—")+"</div><div><b>Transcript Ref:</b> "+esc(ref)+"</div></div><div style='overflow:auto'><table style='width:100%;border-collapse:collapse;margin-top:18px;font-size:13px'><thead><tr><th style='border:1px solid #999;padding:7px'>Academic Year</th><th style='border:1px solid #999;padding:7px'>Grade</th><th style='border:1px solid #999;padding:7px'>Subject</th><th style='border:1px solid #999;padding:7px'>Semester I</th><th style='border:1px solid #999;padding:7px'>Semester II</th><th style='border:1px solid #999;padding:7px'>Final</th></tr></thead><tbody>"+rowsHtml+"</tbody></table></div><div style='margin-top:18px'><b>Overall Average:</b> "+(overall==null?"—":overall.toFixed(2)+"%")+" &nbsp;&nbsp; <b>Subjects Recorded:</b> "+finalRows.length+"</div><p class='muted' style='margin-top:18px'>This transcript is generated from submitted/graded examination results recorded in the CHELENQO Digital Examination System. Final institutional certification remains subject to school authorization.</p><div class='grid' style='margin-top:40px'><div>____________________________<br>Authorized Administrator</div><div>____________________________<br>Principal / Authorized Officer</div><div>____________________________<br>Official School Stamp</div></div></div>";
+  $("transcriptMessage").textContent="Transcript generated successfully. The reference number is "+ref+".";
+ }catch(err){
+  message("transcriptMessage",err.message||"Could not generate transcript.","error");
+ }
+}
+async function previewExam(ex){
+ try{
+  if(!await refreshAdmin()||!["admin","teacher"].includes(currentRole))throw Error("Authorized teacher or administrator sign-in required.");
+  const panel=$("examPreviewPanel");
+  const questionsBox=$("examPreviewQuestions");
+  questionsBox.textContent="Loading questions…";
+  $("examPreviewTitle").textContent=ex.title||"Exam Preview";
+  $("examPreviewMeta").textContent=`Grade ${ex.grade_level} | ${ex.duration_minutes} minutes | ${ex.total_marks} marks | ${ex.is_published?"Published":(ex.approval_status==="submitted"?"Pending Approval":(ex.approval_status==="rejected"?"Rejected":"Draft"))}`;
+  panel.classList.remove("hidden");
+  panel.scrollIntoView({behavior:"smooth",block:"start"});
+  const {data:previewRows,error:previewError}=await db.rpc("get_teacher_exam_preview",{p_exam_id:ex.id});
+  if(previewError)throw previewError;
+  const q=(previewRows||[]).map(r=>({
+    id:r.question_id,
+    question_text:r.question_text,
+    options:r.options,
+    marks:r.marks,
+    question_order:r.question_order
+  }));
+  if(!q?.length){questionsBox.textContent="This examination has no questions.";return;}
+  const answerKeys=Object.fromEntries((previewRows||[]).map(r=>[r.question_id,{
+    correct_option:r.correct_option,
+    explanation:r.explanation
+  }]));
+  questionsBox.innerHTML="";
+  q.forEach((question,index)=>{
+   const card=document.createElement("div");
+   card.className="item";
+   const heading=document.createElement("strong");
+   const markCount=Number(question.marks)||1;
+   heading.textContent=`Question ${index+1} (${markCount} mark${markCount===1?"":"s"})`;
+   const text=document.createElement("p");
+   text.className="question";
+   text.textContent=question.question_text||"";
+   const options=document.createElement("div");
+   (Array.isArray(question.options)?question.options:[]).forEach((option,i)=>{
+    const row=document.createElement("div");
+    row.className="option";
+    row.style.cursor="default";
+    row.textContent=`${String.fromCharCode(65+i)}. ${option}`;
+    if(i===Number(answerKeys[question.id]?.correct_option)){
+     row.classList.add("success");
+     row.style.fontWeight="700";
+     row.textContent+= "  ✓ Correct answer";
+    }
+    options.append(row);
+   });
+   card.append(heading,text,options);
+   if(answerKeys[question.id]?.explanation){
+    const explanation=document.createElement("p");
+    explanation.className="muted";
+    explanation.innerHTML="<strong>Explanation:</strong> ";
+    explanation.append(document.createTextNode(String(answerKeys[question.id].explanation)));
+    card.append(explanation);
+   }
+   questionsBox.append(card);
+  });
+ }catch(err){
+  $("examPreviewQuestions").textContent=err.message||"Could not load exam questions.";
+ }
+}
+async function submitExamForApproval(examId){
+ try{
+  if(!await refreshAdmin()||currentRole!=="teacher")throw Error("Teacher sign-in required.");
+  const {error}=await db.rpc("submit_teacher_exam_for_approval",{p_exam_id:examId});
+  if(error)throw error;
+  message("teacherMessage","Examination submitted to the administrator for approval.","success");
+  await renderExamList();
+ }catch(err){
+  message("teacherMessage",err.message||"Could not submit the examination for approval.","error");
+ }
+}
+async function loadExamApprovalHistory(examId, target){
+ target.textContent="Loading approval history…";
+ try{
+  if(!await refreshAdmin()||currentRole!=="admin")throw Error("Administrator sign-in required.");
+  const {data,error}=await db.from("exam_approval_audit")
+   .select("action,actor_name,actor_role,occurred_at,details")
+   .eq("exam_id",examId).order("occurred_at",{ascending:true});
+  if(error)throw error;
+  target.innerHTML="";
+  if(!data?.length){target.textContent="No audit records found.";return;}
+  const labels={
+   created:"Exam created",submitted_for_approval:"Submitted for approval",
+   approved:"Approved",rejected:"Rejected",published:"Published",
+   unpublished:"Unpublished",existing_state_baseline:"Status recorded when audit tracking was installed"
+  };
+  data.forEach(entry=>{
+   const row=document.createElement("div");row.className="item";
+   const heading=document.createElement("strong");
+   heading.textContent=labels[entry.action]||entry.action;
+   const detail=document.createElement("p");detail.className="muted";
+   const actor=entry.actor_name
+    ? entry.actor_name+(entry.actor_role?" ("+entry.actor_role+")":"")
+    : "Historical actor not recorded";
+   const date=entry.occurred_at?new Date(entry.occurred_at).toLocaleString():"Time not recorded";
+   detail.textContent=actor+" | "+date;
+   row.append(heading,detail);
+   if(entry.action==="existing_state_baseline"){
+    const note=document.createElement("p");note.className="muted";
+    note.textContent="This records the exam's status when audit tracking was added; it does not identify who originally approved or published it.";
+    row.append(note);
+   }
+   target.append(row);
+  });
+ }catch(err){target.textContent=err.message||"Could not load approval history.";}
+}
+async function renderExamList(){
+ const box=$("examList"),summary=$("examStatusSummary");
+ box.textContent="Loading…";if(summary)summary.textContent="";
+ try{
+  if(!await refreshAdmin()||!["admin","teacher"].includes(currentRole))throw Error("Authorized teacher or administrator sign-in required.");
+  const isTeacher=currentRole==="teacher";
+  $("examListHeading").textContent=isTeacher?"My Examinations & Publication Status":"All Examinations & Publication Status";
+  $("examListHelp").textContent=isTeacher
+   ?"These are examinations created by your teacher account. Check each status below. Only published examinations are available to students."
+   :"Review examination status, approval history and publication controls.";
+  let query=db.from("exams").select("id,title,grade_level,duration_minutes,total_marks,is_published,approval_status,subject_id,semester,academic_year,created_by").order("created_at",{ascending:false});
+  if(isTeacher)query=query.eq("created_by",currentUser.id);
+  const {data,error}=await query;
+  if(error)throw error;
+  const {data:subs,error:se}=await db.from("subjects").select("id,subject_name");if(se)throw se;
+  const names=Object.fromEntries((subs||[]).map(s=>[s.id,s.subject_name]));
+  box.innerHTML="";
+  const exams=data||[];
+  const counts={draft:0,pending:0,approved:0,rejected:0,published:0};
+  exams.forEach(ex=>{
+   const state=ex.is_published?"published":(ex.approval_status==="submitted"?"pending":(ex.approval_status==="approved"?"approved":(ex.approval_status==="rejected"?"rejected":"draft")));
+   counts[state]++;
+  });
+  if(summary){
+   summary.textContent="Total: "+exams.length+" | Draft: "+counts.draft+" | Pending: "+counts.pending+" | Approved: "+counts.approved+" | Rejected: "+counts.rejected+" | Published: "+counts.published;
+  }
+  exams.forEach(ex=>{
+   const item=document.createElement("div");item.className="item";
+   const title=document.createElement("strong");
+   title.textContent=`Grade ${ex.grade_level} — ${names[ex.subject_id]||"Subject"}: ${ex.title}`;
+   const state=ex.is_published?"published":(ex.approval_status==="submitted"?"pending":(ex.approval_status==="approved"?"approved":(ex.approval_status==="rejected"?"rejected":"draft")));
+   const labels={draft:"Draft",pending:"Pending Approval",approved:"Approved — Not Yet Published",rejected:"Rejected",published:"Published"};
+   const colors={draft:"#64748b",pending:"#b45309",approved:"#1d4ed8",rejected:"#b91c1c",published:"#15803d"};
+   const status=document.createElement("span");
+   status.textContent=labels[state];status.style.cssText="display:inline-block;margin:8px 0;padding:6px 10px;border-radius:20px;color:white;background:"+colors[state]+";font-size:13px;font-weight:700";
+   const detail=document.createElement("p");detail.className="muted";
+   detail.textContent=ex.duration_minutes+" minutes | "+ex.total_marks+" marks | "+(ex.semester||"Semester not set")+" | "+(ex.academic_year||"Academic year not set");
+   item.append(title,status,detail);
+   const previewBtn=document.createElement("button");
+   previewBtn.type="button";previewBtn.className="primary";previewBtn.textContent="Preview Exam";
+   previewBtn.addEventListener("click",()=>previewExam(ex));item.append(previewBtn);
+   if(isTeacher && !ex.is_published && (ex.approval_status==="draft" || ex.approval_status==="rejected")){
+    const submitBtn=document.createElement("button");
+    submitBtn.type="button";submitBtn.className="primary";submitBtn.textContent=state==="rejected"?"Resubmit for Approval":"Submit for Approval";
+    submitBtn.addEventListener("click",async()=>{
+     if(!confirm("Submit this examination to the administrator for approval?"))return;
+     submitBtn.disabled=true;await submitExamForApproval(ex.id);
+    });
+    item.append(submitBtn);
+   }
+   if(currentRole==="admin"){
+    const historyBtn=document.createElement("button");
+    historyBtn.type="button";historyBtn.className="secondary";
+    historyBtn.textContent="View Approval History";
+    const historyBox=document.createElement("div");
+    historyBox.className="hidden";
+    historyBtn.addEventListener("click",async()=>{
+     historyBox.classList.toggle("hidden");
+     if(!historyBox.classList.contains("hidden"))await loadExamApprovalHistory(ex.id,historyBox);
+    });
+    item.append(historyBtn,historyBox);
+    const btn=document.createElement("button");btn.type="button";
+    btn.className=ex.is_published?"secondary":"primary";
+    btn.textContent=ex.is_published?"Unpublish":"Approve & Publish";
+    btn.addEventListener("click",async()=>{
+     try{
+      const {error}=await db.rpc("publish_teacher_exam",{p_exam_id:ex.id,p_publish:!ex.is_published});
+      if(error)throw error;
+      await renderExamList();
+     }catch(err){alert(err.message||"Could not change publication status.");}
+    });
+    item.append(btn);
+   }
+   box.append(item);
+  });
+  if(!exams.length)box.textContent=isTeacher?"You have not created any examinations yet.":"No examinations have been created.";
+ }catch(err){box.textContent="";if(summary)summary.textContent="";message("teacherMessage",err.message||"Could not load examinations.","error");}
+}
+function getResultGradeValue(){
+ const select=$("resultGrade");
+ const raw=String(select?.value||"").trim();
+ if(/^(9|10|11|12)$/.test(raw))return raw;
+ const text=String(select?.selectedOptions?.[0]?.textContent||"").trim();
+ const match=text.match(/\b(9|10|11|12)\b/);
+ return match?match[1]:"";
+}
+async function loadResultFilterOptions(){
+ try{
+  if(currentRole!=="admin"||!await refreshAdmin())throw Error("Administrator sign-in required.");
+  const grade=getResultGradeValue();
+  let query=db.from("subjects")
+   .select("id,subject_name,grade_level")
+   .order("subject_name");
+  if(grade)query=query.eq("grade_level",Number(grade));
+  const {data:subjects,error}=await query;
+  if(error)throw error;
+  const subjectSelect=$("resultSubject");
+  subjectSelect.innerHTML='<option value="">All subjects</option>';
+  (subjects||[]).forEach(s=>{
+   const o=document.createElement("option");
+   o.value=s.id;
+   o.textContent=s.subject_name;
+   subjectSelect.append(o);
+  });
+  await loadResultExams();
+ }catch(err){
+  message("resultsMessage",err.message||"Could not load result filters.");
+ }
+}
+async function loadResultExams(){
+ const grade=getResultGradeValue();
+ const subject=$("resultSubject").value;
+ const select=$("resultExam");
+ select.innerHTML='<option value="">All examinations</option>';
+ try{
+  let query=db.from("exams").select("id,title,grade_level,subject_id,semester,academic_year").order("created_at",{ascending:false});
+  if(grade)query=query.eq("grade_level",Number(grade));
+  if(subject)query=query.eq("subject_id",subject);
+  const {data,error}=await query;
+  if(error)throw error;
+  (data||[]).forEach(ex=>{
+   const o=document.createElement("option");o.value=ex.id;o.textContent=ex.title+(ex.semester?" — "+ex.semester:" — Semester not set")+(ex.academic_year?" — "+ex.academic_year:"");select.append(o);
+  });
+ }catch(err){message("resultsMessage",err.message||"Could not load examinations.");}
+}
+function buildResultRoster(rows){
+ const subjectMap=new Map(), students=new Map();
+ for(const r of rows){
+  if(!r.student_id)continue;
+  if(!students.has(r.student_id))students.set(r.student_id,{student_id:r.student_id,student_code:r.student_code||"",full_name:r.full_name||"",age:r.age??null,sex:r.sex||null,grade_level:r.grade_level,stream:r.stream||"General",section:r.section||"",subjects:new Map()});
+  const st=students.get(r.student_id), key=r.subject_id||r.subject_name||r.exam_id;
+  if(!st.subjects.has(key))st.subjects.set(key,{semesterI:[],semesterII:[],other:[]});
+  const entry={score:Number(r.score)||0,totalMarks:Number(r.total_marks)||0,percentage:Number(r.percentage)||0};
+  if(r.semester==="Semester I")st.subjects.get(key).semesterI.push(entry);else if(r.semester==="Semester II")st.subjects.get(key).semesterII.push(entry);else st.subjects.get(key).other.push(entry);
+  if(r.subject_name)subjectMap.set(key,r.subject_name);
+ }
+ const subjects=[...subjectMap.entries()].sort((a,b)=>String(a[1]).localeCompare(String(b[1])));
+ const weightedAverage=list=>{if(!list.length)return null;const marks=list.reduce((a,x)=>a+x.totalMarks,0),score=list.reduce((a,x)=>a+x.score,0);return marks?Number(((score/marks)*100).toFixed(2)):null;};
+ const roster=[...students.values()].map(st=>{const subjectResults={},annualValues=[];for(const [id,name] of subjects){const b=st.subjects.get(id)||{semesterI:[],semesterII:[],other:[]};const i=weightedAverage(b.semesterI),ii=weightedAverage(b.semesterII);let annual=null;if(i!==null&&ii!==null)annual=Number(((i+ii)/2).toFixed(2));else if(i!==null)annual=i;else if(ii!==null)annual=ii;else if(b.other.length)annual=weightedAverage(b.other);if(annual!==null)annualValues.push(annual);subjectResults[name]={semesterI:i,semesterII:ii,annual,hasOther:b.other.length>0};}const overall=annualValues.length?Number((annualValues.reduce((a,b)=>a+b,0)/annualValues.length).toFixed(2)):0;const hasSemesterData=[...st.subjects.values()].some(b=>b.semesterI.length||b.semesterII.length);const hasUnassignedData=[...st.subjects.values()].some(b=>b.other.length);return {...st,subjectResults,overall,hasSemesterData,hasUnassignedData};});
+ roster.sort((a,b)=>b.overall-a.overall||a.full_name.localeCompare(b.full_name));let last=null,rank=0;roster.forEach((r,i)=>{if(last===null||r.overall!==last)rank=i+1;r.rank=rank;last=r.overall;r.status=r.overall>0?(r.hasSemesterData?(r.hasUnassignedData?"Complete (some exams untagged)":"Complete"):"Complete (semester not set)"):"No result";});
+ return {roster,subjects:subjects.map(x=>x[1])};
+}
+async function getFilteredResultRows(){
+ if(currentRole!=="admin"||!await refreshAdmin())throw Error("Administrator sign-in required.");
+ const grade=getResultGradeValue(),section=$("resultSection").value.trim(),stream=$("resultStream").value||null,subject=$("resultSubject").value||null,exam=$("resultExam").value||null,semester=$("resultSemester").value||null,academicYear=$("resultAcademicYear").value.trim()||null;
+ const {data,error}=await db.rpc("get_admin_student_results_v2",{p_grade_level:grade?Number(grade):null,p_section:section||null,p_stream:stream,p_subject_id:subject,p_exam_id:exam});if(error)throw error;
+ let rows=data||[];if(semester)rows=rows.filter(r=>r.semester===semester);if(academicYear)rows=rows.filter(r=>String(r.academic_year||"").trim().toLowerCase()===academicYear.toLowerCase());return rows;
+}
+async function renderResults(){
+ const box=$("resultsList");box.textContent="Loading…";$("resultsSummary").textContent="";try{const rows=await getFilteredResultRows();if(!rows.length){box.textContent="No submitted or graded results match the selected filters.";return;}const {roster,subjects}=buildResultRoster(rows);const avg=roster.length?roster.reduce((a,b)=>a+b.overall,0)/roster.length:0;$("resultsSummary").textContent="Students: "+roster.length+" | Subjects: "+subjects.length+" | Overall class average: "+avg.toFixed(2)+"% | Highest: "+(roster.length?roster[0].overall.toFixed(2):"0")+"% | Lowest: "+(roster.length?roster[roster.length-1].overall.toFixed(2):"0")+"%";box.innerHTML="";const table=document.createElement("table");table.style.width="100%";table.style.borderCollapse="collapse";table.style.marginTop="14px";const headers=["Rank","Student ID","Student Name","Age","Sex","Grade","Stream","Section"];subjects.forEach(s=>headers.push(s+" — Sem I Avg",s+" — Sem II Avg",s+" — Annual Avg"));headers.push("Overall Avg","Status");const thead=document.createElement("thead"),trh=document.createElement("tr");headers.forEach(h=>{const th=document.createElement("th");th.textContent=h;th.style.padding="8px";th.style.borderBottom="2px solid #cbd5e1";th.style.textAlign="left";trh.append(th);});thead.append(trh);table.append(thead);const tbody=document.createElement("tbody");roster.forEach(r=>{const vals=[r.rank,r.student_code||"—",r.full_name||"—",r.age??"—",r.sex||"—",r.grade_level,r.stream,r.section||"—"];subjects.forEach(s=>{const x=r.subjectResults[s]||{};vals.push(x.semesterI==null?"—":x.semesterI.toFixed(2)+"%");vals.push(x.semesterII==null?"—":x.semesterII.toFixed(2)+"%");vals.push(x.annual==null?"—":x.annual.toFixed(2)+"%");});vals.push(r.overall.toFixed(2)+"%",r.status);const tr=document.createElement("tr");vals.forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.padding="8px";td.style.borderBottom="1px solid #e2e8f0";tr.append(td);});tbody.append(tr);});table.append(tbody);box.append(table);}catch(err){box.textContent="";message("resultsMessage",err.message||"Could not generate result roster.");}}
+
+function loadTeacherResultFilters(){
+ const grade=$("teacherResultGrade"),subject=$("teacherResultSubject");
+ grade.innerHTML='<option value="">All assigned grades</option>';
+ subject.innerHTML='<option value="">All my assigned subjects</option>';
+ [...new Set(currentSubjects.map(s=>String(s.grade_level)))].sort().forEach(g=>{const o=document.createElement("option");o.value=g;o.textContent="Grade "+g;grade.append(o);});
+ currentSubjects.forEach(s=>{const o=document.createElement("option");o.value=s.id;o.textContent="Grade "+s.grade_level+" — "+s.subject_name;subject.append(o);});
+}
+async function fetchTeacherResults(){
+ if(!await refreshAdmin()||currentRole!=="teacher")throw Error("Teacher sign-in is required.");
+ const requestingUserId=currentUser?.id;
+ if(!requestingUserId)throw Error("Teacher session could not be verified.");
+ const requestId=++teacherResultsRequest;
+ const grade=$("teacherResultGrade").value,section=$("teacherResultSection").value.trim(),stream=$("teacherResultStream").value||null,subject=$("teacherResultSubject").value||null;
+ const {data,error}=await db.rpc("teacher_get_assigned_subject_results",{p_grade_level:grade?Number(grade):null,p_section:section||null,p_stream:stream,p_subject_id:subject,p_exam_id:null});
+ if(error)throw error;
+ if(requestId!==teacherResultsRequest||currentRole!=="teacher"||currentUser?.id!==requestingUserId)throw Error("The signed-in teacher changed. Please load results again.");
+ let rows=data||[];
+ const semester=$("teacherResultSemester").value,year=$("teacherResultYear").value.trim().toLowerCase();
+ if(semester)rows=rows.filter(r=>r.semester===semester);
+ if(year)rows=rows.filter(r=>String(r.academic_year||"").trim().toLowerCase()===year);
+ return {rows,requestId,requestingUserId};
+}
+function renderTeacherResultsTable(rows){
+ const box=$("teacherResultsList");box.innerHTML="";
+ if(!rows.length){box.textContent="No submitted or graded results match these filters.";return;}
+ const headers=["Student ID","Student Name","Grade","Stream","Section","Subject","Examination","Semester","Academic Year","Score","Total Marks","Percentage","Status","Submitted"];
+ const table=document.createElement("table");table.style.width="100%";table.style.borderCollapse="collapse";table.style.marginTop="12px";
+ const thead=document.createElement("thead"),hr=document.createElement("tr");
+ headers.forEach(h=>{const th=document.createElement("th");th.textContent=h;th.style.padding="7px";th.style.borderBottom="2px solid #cbd5e1";th.style.textAlign="left";hr.append(th);});thead.append(hr);table.append(thead);
+ const tbody=document.createElement("tbody");
+ rows.forEach(r=>{const values=[r.student_code||"—",r.student_name||"—",r.grade_level,r.stream||"—",r.section||"—",r.subject_name||"—",r.exam_title||"—",r.semester||"—",r.academic_year||"—",r.score??"—",r.total_marks??"—",r.percentage==null?"—":Number(r.percentage).toFixed(2)+"%",r.status||"—",r.submitted_at?new Date(r.submitted_at).toLocaleString():"—"];const tr=document.createElement("tr");values.forEach(v=>{const td=document.createElement("td");td.textContent=String(v);td.style.padding="7px";td.style.borderBottom="1px solid #e2e8f0";tr.append(td);});tbody.append(tr);});
+ table.append(tbody);box.append(table);
+}
+async function renderTeacherResults(){
+ const box=$("teacherResultsList");box.textContent="Loading assigned-subject results…";$("teacherResultsSummary").textContent="";
+ const requestingUserId=currentUser?.id;
+ const latestTeacherResultsRender=++teacherResultsRequest;
+ $("downloadTeacherResultsButton").disabled=true;$("printTeacherResultsButton").disabled=true;
+ try{
+  const result=await fetchTeacherResults();
+  if(result.requestId!==teacherResultsRequest)return;
+  const rows=result.rows;
+  if(currentRole!=="teacher"||currentUser?.id!==result.requestingUserId)throw Error("The signed-in teacher changed. Please sign in again.");
+  teacherResultRows=rows;teacherResultOwnerId=result.requestingUserId;renderTeacherResultsTable(rows);
+  $("teacherResultsSummary").textContent="Result records: "+rows.length+" | Subjects: "+new Set(rows.map(r=>r.subject_name).filter(Boolean)).size;
+  $("downloadTeacherResultsButton").disabled=!rows.length;$("printTeacherResultsButton").disabled=!rows.length;
+  message("teacherResultsMessage",rows.length?"Results loaded.":"No matching results found.",rows.length?"success":"muted");
+ }catch(err){
+  const isCurrentRequest=teacherResultsRequest===latestTeacherResultsRender||teacherResultsRequest===latestTeacherResultsRender+1;
+  if(isCurrentRequest&&currentRole==="teacher"&&currentUser?.id===requestingUserId){teacherResultRows=[];teacherResultOwnerId=null;box.textContent="";$("teacherResultsSummary").textContent="";message("teacherResultsMessage",err.message||"Could not load teacher results.");}
+ }
+}
+$("loadTeacherResultsButton").addEventListener("click",renderTeacherResults);
+$("downloadTeacherResultsButton").addEventListener("click",()=>{
+ try{
+  if(!window.XLSX)throw Error("Excel export library did not load.");
+  if(currentRole!=="teacher"||!currentUser?.id||teacherResultOwnerId!==currentUser.id||!teacherResultRows.length)throw Error("Load your own results before exporting.");
+  const rows=teacherResultRows.map(r=>({"Student ID":r.student_code||"","Student Name":r.student_name||"","Grade":r.grade_level,"Stream":r.stream||"","Section":r.section||"","Subject":r.subject_name||"","Examination":r.exam_title||"","Semester":r.semester||"","Academic Year":r.academic_year||"","Score":r.score,"Total Marks":r.total_marks,"Percentage":r.percentage,"Status":r.status,"Submitted":r.submitted_at||""}));
+  const ws=XLSX.utils.json_to_sheet(rows),wb=XLSX.utils.book_new();ws["!cols"]=[{wch:16},{wch:25},{wch:8},{wch:20},{wch:12},{wch:20},{wch:28},{wch:16},{wch:16},{wch:10},{wch:12},{wch:12},{wch:14},{wch:24}];XLSX.utils.book_append_sheet(wb,ws,"My Subject Results");XLSX.writeFile(wb,"CHELENQO-Teacher-Subject-Results.xlsx");
+  message("teacherResultsMessage","Excel report downloaded.","success");
+ }catch(err){message("teacherResultsMessage",err.message||"Could not export results.");}
+});
+$("printTeacherResultsButton").addEventListener("click",()=>{
+ try{
+  if(currentRole!=="teacher"||!currentUser?.id||teacherResultOwnerId!==currentUser.id||!teacherResultRows.length)throw Error("Load your own results before printing.");
+  const esc=v=>String(v??"").replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
+  const headers=["Student ID","Student Name","Grade","Stream","Section","Subject","Examination","Semester","Academic Year","Score","Total","Percentage","Status"];
+  const body=teacherResultRows.map(r=>"<tr>"+[r.student_code,r.student_name,r.grade_level,r.stream,r.section,r.subject_name,r.exam_title,r.semester,r.academic_year,r.score,r.total_marks,r.percentage==null?"":Number(r.percentage).toFixed(2)+"%",r.status].map(v=>"<td>"+esc(v??"—")+"</td>").join("")+"</tr>").join("");
+  const w=window.open("","_blank");if(!w)throw Error("Allow pop-ups to print the report.");
+  w.document.write("<!doctype html><html><head><title>CHELENQO Teacher Results</title><style>body{font-family:Arial;padding:18px}h1,h2{text-align:center}table{width:100%;border-collapse:collapse;font-size:9px}th,td{border:1px solid #999;padding:4px;text-align:left}th{background:#eee}@media print{button{display:none}}</style></head><body><h1>CHELENQO SECONDARY SCHOOL</h1><h2>Assigned Subject Results</h2><p>Teacher result report — generated "+esc(new Date().toLocaleString())+"</p><table><thead><tr>"+headers.map(h=>"<th>"+h+"</th>").join("")+"</tr></thead><tbody>"+body+"</tbody></table><script>window.onload=()=>window.print();<\/script></body></html>");
+  w.document.close();
+ }catch(err){message("teacherResultsMessage",err.message||"Could not print results.");}
+});
+
+$("closeTranscriptButton").addEventListener("click",()=>{ $("transcriptPanel").classList.add("hidden"); $("transcriptPreview").textContent=""; $("transcriptMessage").textContent=""; });
+$("printTranscriptButton").addEventListener("click",()=>{
+ const source=$("transcriptDocument");
+ if(!source){message("transcriptMessage","Generate a transcript first.","error");return;}
+ const w=window.open("","_blank");if(!w){message("transcriptMessage","Allow pop-ups to print the transcript.","error");return;}
+ w.document.write("<!doctype html><html><head><title>CHELENQO Student Transcript</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#172554}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:7px;text-align:center}th{background:#eee}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}@media print{button{display:none}}@page{size:A4;margin:14mm}</style></head><body>"+source.outerHTML+"<script>window.onload=()=>window.print();<\/script></body></html>");
+ w.document.close();
+});
+$("loadStudentRosterButton").addEventListener("click",loadStudentManagementRoster);
+$("studentManagementSearch").addEventListener("keydown",e=>{
+ if(e.key==="Enter"){e.preventDefault();loadStudentManagementRoster();}
+});
+$("resultGrade").addEventListener("change",async()=>{$("resultSubject").value="";await loadResultFilterOptions();});
+$("resultSubject").addEventListener("change",async()=>{await loadResultExams();});
+$("loadFilteredResultsButton").addEventListener("click",renderResults);
+$("printResultsButton").addEventListener("click",async()=>{
+ try{
+  const rows=await getFilteredResultRows();if(!rows.length)throw Error("No results to print.");
+  const {roster,subjects}=buildResultRoster(rows);
+  const grade=getResultGradeValue()||"All grades",stream=$("resultStream").value||"All streams",section=$("resultSection").value.trim()||"All sections";
+  const esc=v=>String(v??"").replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[m]));
+  const subjectHeaders=subjects.map(s=>"<th>"+esc(s)+" — Sem I</th><th>"+esc(s)+" — Sem II</th><th>"+esc(s)+" — Annual</th>").join("");
+  const body=roster.map(r=>{
+   const cells=subjects.map(s=>{
+    const x=r.subjectResults[s]||{};
+    return "<td>"+(x.semesterI==null?"—":x.semesterI.toFixed(2)+"%")+"</td><td>"+(x.semesterII==null?"—":x.semesterII.toFixed(2)+"%")+"</td><td>"+(x.annual==null?"—":x.annual.toFixed(2)+"%")+"</td>";
+   }).join("");
+   return "<tr><td>"+r.rank+"</td><td>"+esc(r.student_code||"—")+"</td><td>"+esc(r.full_name||"—")+"</td><td>"+esc(r.age??"—")+"</td><td>"+esc(r.sex||"—")+"</td><td>"+r.grade_level+"</td><td>"+esc(r.stream)+"</td><td>"+esc(r.section||"—")+"</td>"+cells+"<td>"+r.overall.toFixed(2)+"%</td><td>"+esc(r.status)+"</td></tr>";
+  }).join("");
+  const w=window.open("","_blank");if(!w)throw Error("Allow pop-ups to print the roster.");
+  w.document.write("<!doctype html><html><head><title>CHELENQO Result Roster</title><style>body{font-family:Arial;padding:20px}h1,h2{text-align:center}table{width:100%;border-collapse:collapse;font-size:10px}th,td{border:1px solid #999;padding:4px;text-align:center}th{background:#eee}@media print{button{display:none}}</style></head><body><h1>CHELENQO SECONDARY SCHOOL</h1><h2>Student Result Roster</h2><p><b>Grade:</b> "+esc(grade)+" &nbsp; <b>Stream:</b> "+esc(stream)+" &nbsp; <b>Section:</b> "+esc(section)+"</p><table><thead><tr><th>Rank</th><th>Student ID</th><th>Student Name</th><th>Age</th><th>Sex</th><th>Grade</th><th>Stream</th><th>Section</th>"+subjectHeaders+"<th>Overall Avg</th><th>Status</th></tr></thead><tbody>"+body+"</tbody></table><script>window.onload=()=>window.print();<\/script></body></html>");
+  w.document.close();
+ }catch(err){message("resultsMessage",err.message||"Could not print roster.");}
+});$("downloadResultsXlsxButton").addEventListener("click",async()=>{
+ try{
+  if(!window.XLSX)throw Error("The Excel export library did not load. Refresh the page and try again.");
+  const rows=await getFilteredResultRows();if(!rows.length)throw Error("No results to export.");
+  const {roster,subjects}=buildResultRoster(rows);
+  const exportRows=roster.map(r=>{
+   const out={"Rank":r.rank,"Student ID":r.student_code,"Student Name":r.full_name,"Age":r.age??"","Sex":r.sex||"","Grade":r.grade_level,"Stream":r.stream,"Section":r.section};
+   subjects.forEach(s=>{
+    const x=r.subjectResults[s]||{};
+    out[s+" — Sem I Avg"]=x.semesterI==null?"":x.semesterI/100;
+    out[s+" — Sem II Avg"]=x.semesterII==null?"":x.semesterII/100;
+    out[s+" — Annual Avg"]=x.annual==null?"":x.annual/100;
+   });
+   out["Overall Avg"]=r.overall/100;
+   out["Status"]=r.status;
+   return out;
+  });
+  const ws=XLSX.utils.json_to_sheet(exportRows);
+  const widths=[{wch:8},{wch:16},{wch:26},{wch:10},{wch:20},{wch:8},{wch:20},{wch:12}];
+  subjects.forEach(()=>widths.push({wch:16},{wch:16},{wch:16}));
+  widths.push({wch:14},{wch:30});
+  ws["!cols"]=widths;
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Result Roster");
+  const grade=getResultGradeValue()||"All-Grades",section=$("resultSection").value.trim();
+  XLSX.writeFile(wb,"CHELENQO-Result-Roster-"+grade+(section?"-Section-"+section.replace(/[^A-Za-z0-9_-]/g,"_"):"")+".xlsx");
+  message("resultsMessage",roster.length+" student roster row(s) exported to Excel.","success");
+ }catch(err){message("resultsMessage",err.message||"Could not export roster.");}
+});
+</script>
+</body>
+</html>
